@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/util/styles.dart';
+
 class SectionWidget extends StatelessWidget {
   final String title;
   final Widget child;
@@ -8,17 +9,21 @@ class SectionWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
+
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: robotoBold.copyWith(fontSize: Dimensions.fontSizeLarge)),
-      const SizedBox(height: Dimensions.paddingSizeSmall),
+      Text(title, style: robotoBold.copyWith(fontSize: 17, height: 1.25, color: t.text)),
+      const SizedBox(height: 10),
 
       Container(
+        width: double.infinity,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(Dimensions.radiusDefault),
-          color: Theme.of(context).cardColor,
-          boxShadow: [BoxShadow(color: Theme.of(context).disabledColor.withValues(alpha: 0.3), blurRadius: 10)],
+          borderRadius: BorderRadius.circular(18),
+          color: t.card,
+          border: Border.all(color: t.cardBorder),
+          boxShadow: t.cardShadow,
         ),
-        padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeSmall, vertical: Dimensions.paddingSizeDefault),
+        padding: const EdgeInsets.all(14),
         child: child,
       ),
     ]);

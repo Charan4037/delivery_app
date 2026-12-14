@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
+import 'package:sixam_mart_delivery/common/widgets/no_data_widget.dart';
+import 'package:sixam_mart_delivery/common/widgets/order_shimmer_widget.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import '../controllers/order_controller.dart';
 import '../widgets/history_order_widget.dart';
 import '../widgets/selected_type_button.dart';
 
+/// The "My orders" tab: the finished orders as cards, with the status chips (All, Delivered, Canceled ...) on top.
+/// Everything scrolls together; pulling down refreshes, and the next orders load when the end is reached.
 class MyOrderScreen extends StatefulWidget {
   const MyOrderScreen({super.key});
 
@@ -44,33 +48,64 @@ class _MyOrderScreenState extends State<MyOrderScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(children: [
-        GetBuilder<OrderController>(builder: (orderController) {
-          return orderController.completedOrderList != null ? orderController.completedOrderList!.isNotEmpty ?
-          RefreshIndicator(
-            onRefresh: () async {
-              await orderController.getCompletedOrders(1);
-              await orderController.getOrderCount('history');
-            },
-            // CustomScrollView + SliverList so the (paginated, unbounded) order history builds
-            // lazily — only visible rows are instantiated instead of the whole list up front.
-            child: Center(child: SizedBox(width: 1170,
-              child: CustomScrollView(
-                controller: scrollController,
-                physics: const AlwaysScrollableScrollPhysics(),
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: GetBuilder<OrderController>(
-                      id: 'order_count',
-                      builder: (controller) {
-                        return (controller.historyOrderCountList != null && controller.historyOrderCountList!.isNotEmpty)
-                            ? SizedBox(height: 40 + Dimensions.paddingSizeExtraSmall) : const SizedBox();
-                      },
-                    ),
-                  ),
+    final ProfileTokens t = ProfileTokens.of(context);
 
+    return GetBuilder<OrderController>(builder: (orderController) {
+      /// still loading: grey placeholder cards
+      if(orderController.completedOrderList == null) {
+        return ListView.builder(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          itemCount: 5,
+          itemBuilder: (context, index) => Padding(padding: const EdgeInsets.only(bottom: 14), child: Center(child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600), child: const OrderShimmerWidget(isEnabled: true),
+          ))),
+        );
+      }
+
+      /// the status chips (they scroll away with the orders); nothing when the counts have not come yet
+      final Widget chips = orderController.filteredHistoryOrderCountList.isNotEmpty ? SizedBox(
+        height: 56,
+        child: ListView.builder(
+          padding: const EdgeInsets.fromLTRB(16, 8, 6, 8),
+          clipBehavior: Clip.none,
+          scrollDirection: Axis.horizontal,
+          itemCount: orderController.filteredHistoryOrderCountList.length,
+          itemBuilder: (context, index) {
+            final status = orderController.filteredHistoryOrderCountList[index];
+            return SelectedTypeButton(
+              title: status.key ?? '',
+              count: status.count ?? 0,
+              orderController: orderController,
+              fromHistory: true,
+            );
+          },
+        ),
+      ) : const SizedBox(height: 8);
+
+      return RefreshIndicator(
+        color: t.brand,
+        onRefresh: () async {
+          await orderController.getCompletedOrders(1);
+          await orderController.getOrderCount('history');
+        },
+        child: Align(
+          alignment: Alignment.topCenter,
+          // CustomScrollView + SliverList so the (paginated, unbounded) order history builds
+          // lazily — only visible rows are instantiated instead of the whole list up front.
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: CustomScrollView(
+              controller: scrollController,
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+
+                SliverToBoxAdapter(child: chips),
+
+                if(orderController.completedOrderList!.isEmpty)
+                  SliverFillRemaining(hasScrollBody: false, child: const NoDataWidget(title: 'no_order_found'))
+                else
                   SliverPadding(
-                    padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                     sliver: SliverList(
                       delegate: SliverChildBuilderDelegate(
                         (context, index) => HistoryOrderWidget(orderModel: orderController.completedOrderList![index], isRunning: false, index: index),
@@ -79,43 +114,17 @@ class _MyOrderScreenState extends State<MyOrderScreen> {
                     ),
                   ),
 
-                  SliverToBoxAdapter(
-                    child: orderController.paginate ? const Center(child: Padding(
-                        padding: EdgeInsets.all(Dimensions.paddingSizeSmall),
-                      child: CircularProgressIndicator()
-                    )) : const SizedBox(),
-                  ),
-                ],
-              ),
-            )),
-          ) : Center(child: Text('no_order_found'.tr)) : const Center(child: CircularProgressIndicator());
-        }),
+                if(orderController.paginate)
+                  SliverToBoxAdapter(child: Center(child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: CircularProgressIndicator(color: t.brand),
+                  ))),
 
-        GetBuilder<OrderController>(
-          builder: (orderController) {
-            return (orderController.filteredHistoryOrderCountList.isNotEmpty)
-            ? Positioned(top: 0, left: 0, right: 0, child: Container(
-              height: 40,
-              margin: EdgeInsets.only(bottom: Dimensions.paddingSizeExtraSmall),
-              padding: EdgeInsets.only( left: Dimensions.paddingSizeSmall),
-              color: Theme.of(context).cardColor,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                itemCount: orderController.filteredHistoryOrderCountList.length,
-                  itemBuilder: (context, index) {
-                  final status = orderController.filteredHistoryOrderCountList[index];
-                  return SelectedTypeButton(
-                    title: status.key ?? '',
-                    count: status.count ?? 0,
-                    orderController: orderController,
-                    fromHistory: true,
-                  );
-                }
-              )
-            )) : const SizedBox();
-          }
+              ],
+            ),
+          ),
         ),
-      ],
-    );
+      );
+    });
   }
 }

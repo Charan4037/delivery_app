@@ -1,5 +1,7 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/features/chat/domain/models/conversation_model.dart';
 import 'package:sixam_mart_delivery/features/chat/domain/models/message_model.dart';
 import 'package:sixam_mart_delivery/features/profile/controllers/profile_controller.dart';
@@ -13,6 +15,9 @@ import '../../../common/widgets/custom_snackbar_widget.dart';
 import '../../language/controllers/language_controller.dart';
 import '../controllers/chat_controller.dart';
 
+/// One message of the chat. The other person's messages sit on the left in a soft white bubble with a thin border and normal text;
+/// the delivery man's own sit on the right in the app green with white text. Messages of the same sender in a row are joined
+/// (the corner next to the neighbour is squarer), and pictures / files come as small rounded tiles under the text.
 class MessageBubbleWidget extends StatelessWidget {
   final Message? previousMessage;
   final Message? nextMessage;
@@ -22,8 +27,13 @@ class MessageBubbleWidget extends StatelessWidget {
   final String userType;
   const MessageBubbleWidget({super.key, required this.message, required this.user, required this.userType, required this.sender, required this.previousMessage, required this.nextMessage});
 
+  /// Rounded corner of a bubble, and the squarer one next to a neighbour of the same sender.
+  static const double _round = 20;
+  static const double _tight = 5;
+
   @override
   Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
     ChatController chatController = Get.find<ChatController>();
     bool isReply = message.senderId == user!.id;
     bool isLTR = Get.find<LocalizationController>().isLtr;
@@ -31,24 +41,22 @@ class MessageBubbleWidget extends StatelessWidget {
     String previousMessageHasChatTime = previousMessage != null ? chatController.getChatTime(previousMessage!.createdAt!, message.createdAt) : "";
     bool isSameUserWithPreviousMessage = _isSameUserWithPreviousMessage(previousMessage, message);
     bool isSameUserWithNextMessage = _isSameUserWithNextMessage(message, nextMessage);
+    final double maxBubbleWidth = math.min(520, MediaQuery.of(context).size.width * 0.78);
 
     if(userType == AppConstants.admin) {
       isReply = message.senderId != Get.find<ProfileController>().profileModel!.userinfo!.id;
     }
 
-    print("User Type -----> $userType");
-
     return (isReply) ? Container(
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(Dimensions.paddingSizeSmall)),
-      padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
+      padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeSmall, vertical: 4),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
 
         if(chatTime != '')
           Align(alignment: Alignment.center,
-            child: Padding(padding: const EdgeInsets.only(bottom: Dimensions.paddingSizeDefault, top: 5),
+            child: Padding(padding: const EdgeInsets.only(bottom: Dimensions.paddingSizeDefault, top: 8),
               child: Text(
                 chatController.getChatTime(message.createdAt!, nextMessage?.createdAt),
-                style: robotoRegular.copyWith(color: Theme.of(context).disabledColor),
+                style: robotoRegular.copyWith(fontSize: 12, color: t.textMuted),
               ),
             ),
           ),
@@ -69,19 +77,24 @@ class MessageBubbleWidget extends StatelessWidget {
             child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.start, crossAxisAlignment: CrossAxisAlignment.start, children: [
 
               if(message.message != null)  Flexible(
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).disabledColor.withValues(alpha: 0.2),
-                    borderRadius: isReply && (isSameUserWithNextMessage || isSameUserWithPreviousMessage) ? BorderRadius.only(
-                      topLeft: Radius.circular(isSameUserWithNextMessage && isLTR && chatTime ==""? Dimensions.radiusSmall : Dimensions.radiusExtraLarge + 5),
-                      bottomLeft: Radius.circular( isSameUserWithPreviousMessage && isLTR && previousMessageHasChatTime == "" ? Dimensions.radiusSmall : Dimensions.radiusExtraLarge + 5),
-                      topRight: Radius.circular(isSameUserWithNextMessage && !isLTR && chatTime ==""? Dimensions.radiusSmall : Dimensions.radiusExtraLarge + 5),
-                      bottomRight: Radius.circular(isSameUserWithPreviousMessage && !isLTR && previousMessageHasChatTime =="" ? Dimensions.radiusSmall :Dimensions.radiusExtraLarge + 5),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: maxBubbleWidth),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: t.card,
+                      border: Border.all(color: t.cardBorder),
+                      boxShadow: t.cardShadow,
+                      borderRadius: isReply && (isSameUserWithNextMessage || isSameUserWithPreviousMessage) ? BorderRadius.only(
+                        topLeft: Radius.circular(isSameUserWithNextMessage && isLTR && chatTime ==""? _tight : _round),
+                        bottomLeft: Radius.circular( isSameUserWithPreviousMessage && isLTR && previousMessageHasChatTime == "" ? _tight : _round),
+                        topRight: Radius.circular(isSameUserWithNextMessage && !isLTR && chatTime ==""? _tight : _round),
+                        bottomRight: Radius.circular(isSameUserWithPreviousMessage && !isLTR && previousMessageHasChatTime =="" ? _tight : _round),
 
-                    ) : BorderRadius.circular(Dimensions.radiusExtraLarge + 5),
+                      ) : BorderRadius.circular(_round),
+                    ),
+                    padding: EdgeInsets.symmetric(horizontal: message.message != null ? 14 : 0, vertical: message.message != null ? 10 : 0),
+                    child: Text(message.message ?? '', style: robotoRegular.copyWith(fontSize: 14.5, height: 1.4, color: t.text)),
                   ),
-                  padding: EdgeInsets.all(message.message != null ? Dimensions.paddingSizeDefault : 0),
-                  child: Text(message.message ?? ''),
                 ),
               ),
               message.filesFullUrl == null ? SizedBox(height:  8.0) : SizedBox.shrink(),
@@ -105,7 +118,7 @@ class MessageBubbleWidget extends StatelessWidget {
                         imageUrl: message.filesFullUrl![index],
                       )),
                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(Dimensions.paddingSizeSmall),
+                        borderRadius: BorderRadius.circular(14),
                         child: CustomImageWidget(
                           height: 100, width: 100, fit: BoxFit.cover,
                           image: message.filesFullUrl![index],
@@ -121,15 +134,14 @@ class MessageBubbleWidget extends StatelessWidget {
         ]),
       ]),
     ) :  Container(
-          padding: const EdgeInsets.symmetric(horizontal:Dimensions.paddingSizeDefault, vertical: Dimensions.paddingSizeExtraSmall),
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(Dimensions.paddingSizeSmall)),
+          padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeDefault, vertical: 4),
           child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             if(chatTime != '')
               Align(alignment: Alignment.center,
-                child: Padding(padding: const EdgeInsets.only(bottom: Dimensions.paddingSizeDefault, top: 5),
+                child: Padding(padding: const EdgeInsets.only(bottom: Dimensions.paddingSizeDefault, top: 8),
                   child: Text(
                     chatController.getChatTime(message.createdAt!, nextMessage?.createdAt),
-                    style: robotoRegular.copyWith(color: Theme.of(context).disabledColor),
+                    style: robotoRegular.copyWith(fontSize: 12, color: t.textMuted),
                   ),
                 ),
               ),
@@ -137,18 +149,21 @@ class MessageBubbleWidget extends StatelessWidget {
             Row(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
               Flexible(
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  (message.message != null && message.message!.isNotEmpty) ?  Container(
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).primaryColor,
-                      borderRadius: !isReply && (isSameUserWithNextMessage || isSameUserWithPreviousMessage) ? BorderRadius.only(
-                        topRight: Radius.circular(isSameUserWithNextMessage && isLTR && chatTime ==""? Dimensions.radiusSmall : Dimensions.radiusExtraLarge + 5),
-                        bottomRight: Radius.circular( isSameUserWithPreviousMessage && isLTR && previousMessageHasChatTime == "" ? Dimensions.radiusSmall : Dimensions.radiusExtraLarge + 5),
-                        topLeft: Radius.circular(isSameUserWithNextMessage && !isLTR && chatTime ==""? Dimensions.radiusSmall : Dimensions.radiusExtraLarge + 5),
-                        bottomLeft: Radius.circular(isSameUserWithPreviousMessage && !isLTR && previousMessageHasChatTime =="" ? Dimensions.radiusSmall :Dimensions.radiusExtraLarge + 5),
-                      ) : BorderRadius.circular(Dimensions.radiusExtraLarge + 5),
+                  (message.message != null && message.message!.isNotEmpty) ?  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: maxBubbleWidth),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).primaryColor,
+                        borderRadius: !isReply && (isSameUserWithNextMessage || isSameUserWithPreviousMessage) ? BorderRadius.only(
+                          topRight: Radius.circular(isSameUserWithNextMessage && isLTR && chatTime ==""? _tight : _round),
+                          bottomRight: Radius.circular( isSameUserWithPreviousMessage && isLTR && previousMessageHasChatTime == "" ? _tight : _round),
+                          topLeft: Radius.circular(isSameUserWithNextMessage && !isLTR && chatTime ==""? _tight : _round),
+                          bottomLeft: Radius.circular(isSameUserWithPreviousMessage && !isLTR && previousMessageHasChatTime =="" ? _tight : _round),
+                        ) : BorderRadius.circular(_round),
+                      ),
+                      padding: EdgeInsets.symmetric(horizontal: message.message != null ? 14 : 0, vertical: message.message != null ? 10 : 0),
+                      child: Text(message.message??'', style: robotoRegular.copyWith(fontSize: 14.5, height: 1.4, color: Colors.white)),
                     ),
-                    padding: EdgeInsets.all(message.message != null ? Dimensions.paddingSizeDefault : 0),
-                    child: Text(message.message??'', style: robotoRegular.copyWith(color: Theme.of(context).cardColor)),
                   ) : const SizedBox(),
 
                   message.filesFullUrl != null ? Directionality(
@@ -186,33 +201,32 @@ class MessageBubbleWidget extends StatelessWidget {
                               left: Dimensions.paddingSizeSmall , right:  0,
                               top: (message.message != null && message.message!.isNotEmpty) ? Dimensions.paddingSizeSmall : 0),
                             child: ClipRRect(
-                              borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
+                              borderRadius: BorderRadius.circular(14),
                               child: isImage ? CustomImageWidget(height: 100, width: 100, fit: BoxFit.cover, image: fileUrl) : Container(height: 100, width: 100,
                                 decoration: BoxDecoration(
-                                  color: Theme.of(context).cardColor,
-                                  borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-                                  border: Border.all(color: Theme.of(context).disabledColor.withValues(alpha: 0.3)),
+                                  color: t.card,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: t.cardBorder),
                                 ),
                                 child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                    Icon(isPdf ? Icons.picture_as_pdf
-                                          : isVideo ? Icons.video_library
-                                          : isDoc ? Icons.description
-                                        : Icons.insert_drive_file,
-                                      size: 40,
-                                      color: isPdf ? Colors.red
-                                          : isVideo ? Colors.blue
-                                          : Theme.of(context).primaryColor,
-                                    ),
-                                    const SizedBox(height: 5),
-                                    Text(
-                                      isPdf ? 'PDF'
-                                          : isVideo ? 'Video'
-                                          : isDoc ? 'DOC'
-                                          : 'File',
-                                      style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeSmall, color: Theme.of(context).textTheme.bodyMedium?.color,),
-                                    ),
-                                  ],
-                                ),
+                                  Icon(isPdf ? Icons.picture_as_pdf_rounded
+                                        : isVideo ? Icons.video_library_rounded
+                                        : isDoc ? Icons.description_rounded
+                                      : Icons.insert_drive_file_rounded,
+                                    size: 36,
+                                    color: isPdf ? t.danger
+                                        : isVideo ? (t.dark ? const Color(0xFF9DB1FF) : const Color(0xFF3556C9))
+                                        : t.brandDark,
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    isPdf ? 'PDF'
+                                        : isVideo ? 'Video'
+                                        : isDoc ? 'DOC'
+                                        : 'File',
+                                    style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeSmall, color: t.textSecondary),
+                                  ),
+                                ]),
                               ),
                             ),
                           ),

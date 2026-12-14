@@ -1,13 +1,9 @@
-import 'package:sixam_mart_delivery/common/widgets/custom_asset_image_widget.dart';
-import 'package:sixam_mart_delivery/common/widgets/custom_ink_well_widget.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/features/notification/controllers/notification_controller.dart';
+import 'package:sixam_mart_delivery/features/notification/widgets/notification_widgets.dart';
 import 'package:sixam_mart_delivery/helper/date_converter_helper.dart';
 import 'package:sixam_mart_delivery/helper/route_helper.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
-import 'package:sixam_mart_delivery/util/images.dart';
-import 'package:sixam_mart_delivery/util/styles.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_app_bar_widget.dart';
-import 'package:sixam_mart_delivery/common/widgets/custom_image_widget.dart';
 import 'package:sixam_mart_delivery/features/notification/widgets/notification_dialog_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -28,8 +24,13 @@ class _NotificationScreenState extends State<NotificationScreen> {
     Get.find<NotificationController>().getNotificationList();
   }
 
+  /// Widest the list gets; on a tablet or the web it stays centred instead of stretching edge to edge.
+  static const double _maxContentWidth = 700;
+
   @override
   Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
@@ -42,6 +43,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
         }
       },
       child: Scaffold(
+        backgroundColor: t.page,
         appBar: CustomAppBarWidget(
           title: 'notification'.tr,
           onBackPressed: () {
@@ -57,44 +59,61 @@ class _NotificationScreenState extends State<NotificationScreen> {
             notificationController.saveSeenNotificationCount(notificationController.notificationList!.length);
           }
 
-          List<DateTime> dateTimeList = [];
+          // Still loading: a green spinner in the middle.
+          if(notificationController.notificationList == null) {
+            return Center(child: CircularProgressIndicator(color: t.brand));
+          }
 
-          return notificationController.notificationList != null ? notificationController.notificationList!.isNotEmpty ? RefreshIndicator(
+          // Nothing yet: the calm empty state (pulling down still refreshes).
+          if(notificationController.notificationList!.isEmpty) {
+            return RefreshIndicator(
+              color: t.brand,
+              onRefresh: () async {
+                await notificationController.getNotificationList();
+              },
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: const [NotificationEmpty()],
+              ),
+            );
+          }
+
+          return RefreshIndicator(
+            color: t.brand,
             onRefresh: () async {
               await notificationController.getNotificationList();
             },
-            child: ListView.builder(
-              itemCount: notificationController.notificationList!.length,
-              padding: const EdgeInsets.all(Dimensions.paddingSizeDefault),
-              // Body-level list: no shrinkWrap so items build lazily; AlwaysScrollable keeps
-              // pull-to-refresh working even when the list is short.
-              physics: const AlwaysScrollableScrollPhysics(),
-              itemBuilder: (context, index) {
+            child: LayoutBuilder(builder: (context, constraints) {
+              // Side gutter: 15 on phones, grows on wide screens to centre the list.
+              final double side = constraints.maxWidth > _maxContentWidth + 30 ? (constraints.maxWidth - _maxContentWidth) / 2 : 15;
 
-                DateTime originalDateTime = DateConverterHelper.dateTimeStringToDate(notificationController.notificationList![index].createdAt!);
-                DateTime convertedDate = DateTime(originalDateTime.year, originalDateTime.month, originalDateTime.day);
-                bool addTitle = false;
+              return ListView.builder(
+                itemCount: notificationController.notificationList!.length,
+                padding: EdgeInsets.fromLTRB(side, 12, side, 28),
+                // Body-level list: no shrinkWrap so items build lazily; AlwaysScrollable keeps
+                // pull-to-refresh working even when the list is short.
+                physics: const AlwaysScrollableScrollPhysics(),
+                itemBuilder: (context, index) {
 
-                if (!dateTimeList.contains(convertedDate)) {
-                  addTitle = true;
-                  dateTimeList.add(convertedDate);
-                }
+                  // A day heading goes above the first notification of each day (judged against the one before it, so it
+                  // stays put when the list is scrolled back up).
+                  DateTime dayOf(String createdAt) {
+                    final DateTime moment = DateConverterHelper.dateTimeStringToDate(createdAt);
+                    return DateTime(moment.year, moment.month, moment.day);
+                  }
+                  final DateTime convertedDate = dayOf(notificationController.notificationList![index].createdAt!);
+                  final bool addTitle = index == 0 || dayOf(notificationController.notificationList![index - 1].createdAt!) != convertedDate;
 
-                bool isSeen = notificationController.getSeenNotificationIdList()!.contains(notificationController.notificationList![index].id);
+                  bool isSeen = notificationController.getSeenNotificationIdList()!.contains(notificationController.notificationList![index].id);
 
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: Dimensions.paddingSizeSmall),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
 
-                    addTitle ? Padding(
-                      padding: const EdgeInsets.only(bottom: Dimensions.paddingSizeDefault),
-                      child: Text(
-                        DateConverterHelper.convertTodayYesterdayDate(notificationController.notificationList![index].createdAt!),
-                        style: robotoRegular.copyWith(color: Theme.of(context).textTheme.bodyLarge?.color?.withValues(alpha: 0.7)),
-                      ),
-                    ) : const SizedBox(),
+                    if(addTitle)
+                      NotificationDayHeader(label: DateConverterHelper.convertTodayYesterdayDate(notificationController.notificationList![index].createdAt!)),
 
-                    CustomInkWellWidget(
+                    NotificationTile(
+                      notification: notificationController.notificationList![index],
+                      unread: !isSeen,
                       onTap: () {
                         notificationController.addSeenNotificationId(notificationController.notificationList![index].id!);
 
@@ -105,70 +124,13 @@ class _NotificationScreenState extends State<NotificationScreen> {
                           },
                         );
                       },
-                      radius: Dimensions.radiusDefault,
-                      child: Container(
-                        padding: const EdgeInsets.all(Dimensions.paddingSizeDefault),
-                        decoration: BoxDecoration(
-                          color: isSeen ? Theme.of(context).cardColor : Theme.of(context).disabledColor.withValues(alpha: 0.05),
-                          borderRadius: BorderRadius.circular(Dimensions.radiusDefault),
-                        ),
-                        child: Row(children: [
-
-                          notificationController.notificationList![index].data?.type == 'push_notification' ? ClipOval(
-                            child: CustomImageWidget(
-                              image: '${notificationController.notificationList![index].imageFullUrl}',
-                              height: 30, width: 30,
-                              fit: BoxFit.cover,
-                            ),
-                          ) : CustomAssetImageWidget(
-                            image: (notificationController.notificationList![index].data?.type == 'order_status') ? Images.orderNotification : Images.otherNotification,
-                            height: 25, width: 25,
-                          ),
-                          const SizedBox(width: Dimensions.paddingSizeDefault),
-
-                          Expanded(
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-
-                              Row(children: [
-
-                                Expanded(
-                                  child: Text(
-                                    notificationController.notificationList![index].title ?? '',
-                                    style: robotoMedium.copyWith(color: Theme.of(context).textTheme.bodyLarge?.color, fontWeight: isSeen ? FontWeight.w400 : FontWeight.w700),
-                                    maxLines: 1, overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                const SizedBox(width: Dimensions.paddingSizeSmall),
-
-                                Text(
-                                  DateConverterHelper.beforeTimeFormat(notificationController.notificationList![index].updatedAt!, isWithUTC: true),
-                                  style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeSmall, color: Theme.of(context).textTheme.bodyLarge!.color!.withValues(alpha: 0.5)),
-                                ),
-
-                              ]),
-                              const SizedBox(height: Dimensions.paddingSizeExtraSmall),
-
-                              Padding(
-                                padding: const EdgeInsets.only(right: 40),
-                                child: Text(
-                                  notificationController.notificationList![index].description ?? '',
-                                  style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeSmall, color: isSeen ? Theme.of(context).disabledColor : Theme.of(context).hintColor),
-                                  maxLines: 1, overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-
-                            ]),
-                          ),
-
-                        ]),
-                      ),
                     ),
 
-                  ]),
-                );
-              },
-            ),
-          ) : Center(child: Text('no_notification_found'.tr)) : const Center(child: CircularProgressIndicator());
+                  ]);
+                },
+              );
+            }),
+          );
         }),
       ),
     );

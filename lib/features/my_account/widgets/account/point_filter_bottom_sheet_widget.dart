@@ -1,24 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_button_widget.dart';
-import 'package:sixam_mart_delivery/common/widgets/custom_drop_down_button.dart';
+import 'package:sixam_mart_delivery/common/widgets/flow_widgets.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/features/my_account/controllers/my_account_controller.dart';
+import 'package:sixam_mart_delivery/features/my_account/widgets/wallet_design_widgets.dart';
 import 'package:sixam_mart_delivery/features/refer_and_earn/controllers/refer_and_earn_controller.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
 import 'package:sixam_mart_delivery/util/styles.dart';
 import 'package:intl/intl.dart';
 
+/// "Filter by": the transaction type (optional) and the date range as soft choice chips, a date box for a custom range, and
+/// Reset / Filter buttons at the bottom. Used by the point history and by the earning report.
 class PointFilterBottomSheetWidget extends StatefulWidget {
   final Function(String? dateRange, String? startDate, String? endDate)? onApply;
   final VoidCallback? onReset;
   final String? startDate;
   final String? endDate;
   final String? type;
+  final bool showTransactionType;
 
   const PointFilterBottomSheetWidget({
     super.key,
     this.onApply,
-    this.onReset, this.startDate, this.endDate, this.type,
+    this.onReset, this.startDate, this.endDate, this.type, this.showTransactionType = true,
   });
 
   @override
@@ -28,7 +32,7 @@ class PointFilterBottomSheetWidget extends StatefulWidget {
 class _PointFilterBottomSheetWidgetState extends State<PointFilterBottomSheetWidget> {
   String? _selectedDateRange;
   DateTimeRange? _customDateRange;
-  
+
   final List<String> _dateRangeOptions = [
     'custom_date_range', 'this_week', 'this_month', 'this_year',
   ];
@@ -54,6 +58,7 @@ class _PointFilterBottomSheetWidgetState extends State<PointFilterBottomSheetWid
   }
 
   Future<void> _selectCustomDateRange() async {
+    final ProfileTokens t = ProfileTokens.of(context);
     final DateTimeRange? result = await showDateRangePicker(
       context: context,
       firstDate: DateTime.now().subtract(const Duration(days: 365)),
@@ -63,7 +68,12 @@ class _PointFilterBottomSheetWidgetState extends State<PointFilterBottomSheetWid
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: ColorScheme.light(
+            colorScheme: t.dark ? ColorScheme.dark(
+              primary: Theme.of(context).primaryColor,
+              onPrimary: Colors.white,
+              surface: t.card,
+              onSurface: Colors.white,
+            ) : ColorScheme.light(
               primary: Theme.of(context).primaryColor,
               onPrimary: Colors.white,
               onSurface: Theme.of(context).textTheme.bodyLarge!.color!,
@@ -88,214 +98,136 @@ class _PointFilterBottomSheetWidgetState extends State<PointFilterBottomSheetWid
 
   @override
   Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
+
     return GetBuilder<MyAccountController>(builder: (myAccountController) {
-      return Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(Dimensions.radiusExtraLarge),
-            topRight: Radius.circular(Dimensions.radiusExtraLarge),
-          ),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Top handle
-            Container(
-              margin: const EdgeInsets.only(top: Dimensions.paddingSizeDefault),
-              height: 4,
-              width: 40,
-              decoration: BoxDecoration(
-                color: Theme.of(context).disabledColor.withValues(alpha: 0.3),
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
+      return FlowSheet(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
 
-            // Close button
-            Align(
-              alignment: Alignment.topRight,
-              child: IconButton(
-                icon: Icon(Icons.close, color: Theme.of(context).disabledColor),
-                onPressed: () => Get.back(),
-              ),
-            ),
-
-            // Title
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeLarge),
-              child: Text(
-                'filter_by'.tr,
-                style: robotoBold.copyWith(
-                  fontSize: Dimensions.fontSizeLarge,
-                  color: Theme.of(context).textTheme.bodyLarge!.color,
+          /// title and close button
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 16, 0),
+            child: Row(children: [
+              Expanded(child: Text('filter_by'.tr, maxLines: 2, overflow: TextOverflow.ellipsis, style: robotoBold.copyWith(fontSize: 19, color: t.text))),
+              const SizedBox(width: 8),
+              InkWell(
+                onTap: () => Get.back(),
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  height: 34, width: 34,
+                  decoration: BoxDecoration(color: t.neutralTileBg, borderRadius: BorderRadius.circular(12), border: Border.all(color: t.neutralTileBorder)),
+                  child: Icon(Icons.close_rounded, size: 19, color: t.textMuted),
                 ),
               ),
-            ),
-            const SizedBox(height: Dimensions.paddingSizeLarge),
+            ]),
+          ),
 
-            // Content
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeLarge),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
 
-                  CustomDropdownButton(
-                    hintText: 'transaction_type'.tr,
-                    dropdownMenuItems: _transactionTypeOptions.map((type) => DropdownMenuItem<String>(
-                      value: type,
-                      child: Text(
-                        type.tr,
-                        style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeDefault),
-                      ),
-                    )).toList(),
-                    isBorder: true,
-                    backgroundColor: Theme.of(context).cardColor,
-                    onChanged: (value) {
-                      myAccountController.setSelectedTransactionType(value!);
-                    },
-                    selectedValue: myAccountController.selectedTransactionType,
-                  ),
-                  const SizedBox(height: Dimensions.paddingSizeLarge),
+                if(widget.showTransactionType) ...[
+                  Text('transaction_type'.tr, style: robotoBold.copyWith(fontSize: 14, color: t.textSecondary)),
+                  const SizedBox(height: 10),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for(final String type in _transactionTypeOptions) WalletChoiceChip(
+                      label: type.tr,
+                      selected: (myAccountController.selectedTransactionType ?? 'both') == type,
+                      onTap: () => myAccountController.setSelectedTransactionType(type),
+                    ),
+                  ]),
+                  const SizedBox(height: 20),
+                ],
 
-                  // Date Range Dropdown
-                  CustomDropdownButton(
-                    hintText: 'custom_date_range'.tr,
-                    dropdownMenuItems: _dateRangeOptions.map((range) => DropdownMenuItem<String>(
-                      value: range,
-                      child: Text(
-                        range.tr,
-                        style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeDefault),
-                      ),
-                    )).toList(),
-                    isBorder: true,
-                    backgroundColor: Theme.of(context).cardColor,
-                    maxHeight: 100,
-                    onChanged: (value) {
+                Text('select_date_range'.tr, style: robotoBold.copyWith(fontSize: 14, color: t.textSecondary)),
+                const SizedBox(height: 10),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for(final String range in _dateRangeOptions) WalletChoiceChip(
+                    label: range.tr,
+                    selected: _selectedDateRange == range,
+                    onTap: () {
                       setState(() {
-                        _selectedDateRange = value;
-                        if (value != 'custom_date_range') {
+                        _selectedDateRange = range;
+                        if (range != 'custom_date_range') {
                           _customDateRange = null;
                         }
                       });
                     },
-                    selectedValue: _selectedDateRange,
                   ),
+                ]),
 
-                  // Custom Date Range Picker
-                  if (_selectedDateRange == 'custom_date_range') ...[
-                    const SizedBox(height: Dimensions.paddingSizeDefault),
+                /// the date box of a custom range
+                if (_selectedDateRange == 'custom_date_range') ...[
+                  const SizedBox(height: 16),
 
-                    // Label
-                    Text(
-                      'custom_date_range'.tr,
-                      style: robotoMedium.copyWith(
-                        fontSize: Dimensions.fontSizeSmall,
-                        color: Theme.of(context).disabledColor,
-                      ),
-                    ),
-                    const SizedBox(height: Dimensions.paddingSizeSmall),
-
-                    // Date Range Input
-                    InkWell(
+                  Material(
+                    color: t.neutralTileBg, borderRadius: BorderRadius.circular(14),
+                    child: InkWell(
                       onTap: _selectCustomDateRange,
+                      borderRadius: BorderRadius.circular(14),
                       child: Container(
-                        padding: const EdgeInsets.all(Dimensions.paddingSizeDefault),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).cardColor,
-                          borderRadius: BorderRadius.circular(Dimensions.radiusDefault),
-                          border: Border.all(
-                            color: Theme.of(context).disabledColor.withValues(alpha: 0.2),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              _customDateRange != null
-                                ? _formatDateRange(_customDateRange!)
-                                : 'select_date_range'.tr,
-                              style: robotoRegular.copyWith(
-                                fontSize: Dimensions.fontSizeDefault,
-                                color: _customDateRange != null
-                                  ? Theme.of(context).textTheme.bodyLarge!.color
-                                  : Theme.of(context).disabledColor,
-                              ),
-                            ),
-                            Icon(
-                              Icons.calendar_month_rounded,
-                              color: Theme.of(context).disabledColor,
-                              size: 20,
-                            ),
-                          ],
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                        decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: t.neutralTileBorder)),
+                        child: Row(children: [
+                          Icon(Icons.calendar_month_rounded, color: t.brandDark, size: 20),
+                          const SizedBox(width: 10),
+                          Expanded(child: Text(
+                            _customDateRange != null ? _formatDateRange(_customDateRange!) : 'select_date_range'.tr,
+                            maxLines: 2, overflow: TextOverflow.ellipsis,
+                            style: robotoMedium.copyWith(fontSize: 14.5, color: _customDateRange != null ? t.text : t.textMuted),
+                          )),
+                        ]),
                       ),
                     ),
-                  ],
-
-                  const SizedBox(height: Dimensions.paddingSizeLarge),
-                ],
-              ),
-            ),
-
-            // Bottom Buttons
-            Container(
-              padding: const EdgeInsets.all(Dimensions.paddingSizeLarge),
-              decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, -2),
                   ),
                 ],
-              ),
-              child: SafeArea(
-                child: Row(
-                  children: [
-                    // Reset Button
-                    Expanded(
-                      child: CustomButtonWidget(
-                        buttonText: 'reset'.tr,
-                        transparent: true,
-                        isBorder: true,
-                        fontColor: Theme.of(context).textTheme.bodyLarge!.color,
-                        backgroundColor: Colors.transparent,
-                        onPressed: () {
-                          setState(() {
-                            _selectedDateRange = 'custom_date_range';
-                            _customDateRange = null;
-                          });
-                          widget.onReset?.call();
-                        },
-                      ),
-                    ),
 
-                    const SizedBox(width: Dimensions.paddingSizeDefault),
+                const SizedBox(height: 12),
+              ]),
+            ),
+          ),
 
-                    // Filter Button
-                    Expanded(
-                      child: CustomButtonWidget(
-                        buttonText: 'filter'.tr,
-                        onPressed: () {
-                          if(_selectedDateRange == 'custom_date_range') {
-                            _selectedDateRange = 'custom';
-                          }
-                          widget.onApply?.call(_selectedDateRange, _customDateRange?.start.toString(), _customDateRange?.end.toString());
-                          Get.back(result: {
-                            'dateRange': _selectedDateRange,
-                            'customRange': _customDateRange,
-                          });
-                        },
-                      ),
-                    ),
-                  ],
-                ),
+          /// Reset and Filter buttons
+          FlowActionBar(child: Row(children: [
+            Expanded(
+              child: CustomButtonWidget(
+                buttonText: 'reset'.tr,
+                transparent: true,
+                isBorder: true,
+                borderColor: t.neutralTileBorder,
+                fontColor: t.text,
+                backgroundColor: Colors.transparent,
+                onPressed: () {
+                  setState(() {
+                    _selectedDateRange = 'custom_date_range';
+                    _customDateRange = null;
+                  });
+                  widget.onReset?.call();
+                },
               ),
             ),
-          ],
-        ),
+
+            const SizedBox(width: 12),
+
+            Expanded(
+              child: CustomButtonWidget(
+                buttonText: 'filter'.tr,
+                onPressed: () {
+                  if(_selectedDateRange == 'custom_date_range') {
+                    _selectedDateRange = 'custom';
+                  }
+                  widget.onApply?.call(_selectedDateRange, _customDateRange?.start.toString(), _customDateRange?.end.toString());
+                  Get.back(result: {
+                    'dateRange': _selectedDateRange,
+                    'customRange': _customDateRange,
+                  });
+                },
+              ),
+            ),
+          ])),
+
+        ]),
       );
     });
   }

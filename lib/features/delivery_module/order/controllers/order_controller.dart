@@ -25,6 +25,11 @@ class OrderController extends GetxController implements GetxService {
   final OrderServiceInterface orderServiceInterface;
   OrderController({required this.orderServiceInterface});
 
+  /// The road between two places (from the server), as points along it; empty when the server has none.
+  Future<List<LatLng>> getRoutePoints(LatLng origin, LatLng destination) {
+    return orderServiceInterface.getDirectionPolyline(origin: origin, destination: destination);
+  }
+
   List<OrderModel>? _currentOrderList;
   List<OrderModel>? get currentOrderList => _currentOrderList;
   
@@ -328,6 +333,18 @@ class OrderController extends GetxController implements GetxService {
     _isLoading = false;
     update();
     return responseModel.isSuccess;
+  }
+
+  /// Accepts a request WITHOUT touching any dialog (the New Order page closes itself). The server checks, from the position sent with the
+  /// call, that the delivery man is close enough; its answer - and the reason, when it refuses - is returned as it is.
+  Future<ResponseModel> acceptRequest(int? orderID, OrderModel orderModel) async {
+    final ResponseModel responseModel = await orderServiceInterface.acceptOrder(orderID);
+    if(responseModel.isSuccess) {
+      _latestOrderList?.removeWhere((OrderModel order) => order.id == orderID);
+      (_currentOrderList ??= []).add(orderModel);
+      update();
+    }
+    return responseModel;
   }
 
   void getIgnoreList() {

@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_app_bar_widget.dart';
-import 'package:sixam_mart_delivery/common/widgets/filter_bottom_sheet_widget.dart';
+import 'package:sixam_mart_delivery/common/widgets/custom_bottom_sheet_widget.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/features/language/controllers/language_controller.dart';
 import 'package:sixam_mart_delivery/features/my_account/controllers/my_account_controller.dart';
+import 'package:sixam_mart_delivery/features/my_account/widgets/account/point_filter_bottom_sheet_widget.dart';
 import 'package:sixam_mart_delivery/features/my_account/widgets/reports/loyalty_view_widget.dart';
 import 'package:sixam_mart_delivery/features/my_account/widgets/reports/order_view_widget.dart';
 import 'package:sixam_mart_delivery/features/my_account/widgets/reports/refer_view_widget.dart';
+import 'package:sixam_mart_delivery/features/my_account/widgets/wallet_design_widgets.dart';
 import 'package:sixam_mart_delivery/features/profile/controllers/profile_controller.dart';
-import 'package:sixam_mart_delivery/helper/price_converter_helper.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
-import 'package:sixam_mart_delivery/util/images.dart';
 import 'package:sixam_mart_delivery/util/styles.dart';
 
 class MyEarningScreen extends StatefulWidget {
@@ -100,42 +100,35 @@ class _MyEarningScreenState extends State<MyEarningScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
+
     return GetBuilder<MyAccountController>(builder: (myAccountController) {
       return Scaffold(
+        backgroundColor: t.page,
         appBar: CustomAppBarWidget(
           title: 'my_earning'.tr,
           actionWidget: Row(children: [
 
-            InkWell(
+            /// download the invoice
+            WalletBarButton(
+              icon: Icons.download_rounded,
+              loading: myAccountController.downloadLoading ?? false,
               onTap: () {
                 myAccountController.downloadEarningInvoice(
                   dmId: Get.find<ProfileController>().profileModel!.id!,
                   earningType: _selectedTabIndex == 0 ? null : _selectedTabIndex == 1 ? 'referral_earning' : 'loyalty_earning',
                 );
               },
-              child: Container(
-                padding: const EdgeInsets.all(Dimensions.paddingSizeExtraSmall),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).primaryColor,
-                  borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-                ),
-                child: !myAccountController.downloadLoading! ? Icon(Icons.download, size: 20,
-                  color: Theme.of(context).cardColor,
-                ) : const SizedBox(
-                  width: 20, height: 20,
-                  child: Padding(
-                    padding: EdgeInsets.all(3),
-                    child: Center(child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)),
-                  ),
-                ),
-              ),
             ),
-            const SizedBox(width: Dimensions.paddingSizeSmall + 2),
+            const SizedBox(width: 10),
 
-            InkWell(
+            /// filter (a red dot shows while a filter is on)
+            WalletBarButton(
+              icon: Icons.tune_rounded,
+              dot: myAccountController.isFiltered,
               onTap: () {
-                // Get.toNamed(RouteHelper.getMyEarningFilterRoute());
-                Get.bottomSheet(FilterBottomSheetWidget(
+                showCustomBottomSheet(child: PointFilterBottomSheetWidget(
+                  showTransactionType: false,
                   startDate: myAccountController.from,
                   endDate: myAccountController.to,
                   type: myAccountController.selectedDateType,
@@ -156,217 +149,88 @@ class _MyEarningScreenState extends State<MyEarningScreen> {
                   },
                 ));
               },
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(Dimensions.paddingSizeExtraSmall),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).primaryColor,
-                      borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-                    ),
-                    child: Icon(Icons.filter_list_sharp, size: 20,
-                      color: Theme.of(context).cardColor,
-                    ),
-                  ),
-
-                  if(myAccountController.isFiltered)
-                    Positioned(
-                      top: -4, right: -4,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).cardColor,
-                          shape: BoxShape.circle,
-                        ),
-                        padding: const EdgeInsets.all(2),
-                        child: Container(
-                          height: 10, width: 10,
-                          decoration: const BoxDecoration(
-                            color: Colors.redAccent,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
             ),
-            SizedBox(width: Get.find<LocalizationController>().isLtr ? 0 : Dimensions.paddingSizeSmall + 2),
+            SizedBox(width: Get.find<LocalizationController>().isLtr ? 0 : 10),
           ]),
         ),
 
         body: GetBuilder<MyAccountController>(builder: (myAccountController) {
           double totalEarning = (myAccountController.earningReportModel?.totalDeliveryCharge ?? 0) + (myAccountController.earningReportModel?.totalDmTips ?? 0) + (myAccountController.earningReportModel?.totalReferal ?? 0) + (myAccountController.earningReportModel?.totalLoyaltyPointEarning ?? 0);
-          
-          return CustomScrollView(
-            controller: scrollController,
-            slivers: [
-              // Earning Cards Section
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.all(Dimensions.paddingSizeDefault),
-                  child: SizedBox(
-                    height: 120,
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(children: [
-                        _EarningCard(image: Images.totalEarning, price: totalEarning, title: 'total_earning'.tr),
-                        _EarningCard(image: Images.deliveryFeeEarned, price: myAccountController.earningReportModel?.totalDeliveryCharge??0, title: 'delivery_fee_earned'.tr),
-                        _EarningCard(image: Images.deliveryTipsEarned, price: myAccountController.earningReportModel?.totalDmTips??0, title: 'delivery_tips_earned'.tr),
-                        _EarningCard(image: Images.refferalIcon, price: myAccountController.earningReportModel?.totalReferal??0, title: 'referral'.tr),
-                        _EarningCard(image: Images.loyaltyPoint2, price: myAccountController.earningReportModel?.totalLoyaltyPointEarning??0, title: 'loyalty_point'.tr),
-                      ]),
+
+          return WalletPageWidth(
+            maxWidth: 600,
+            child: CustomScrollView(
+              controller: scrollController,
+              slivers: [
+
+                /// the total, and where it comes from
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                  sliver: SliverToBoxAdapter(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+
+                    WalletHeroCard(label: 'total_earning'.tr, amount: totalEarning, icon: Icons.trending_up_rounded),
+                    const SizedBox(height: 14),
+
+                    WalletTilePair(
+                      left: WalletStatTile(label: 'delivery_fee_earned'.tr, value: myAccountController.earningReportModel?.totalDeliveryCharge ?? 0, icon: Icons.local_shipping_outlined, tone: WalletTone.green),
+                      right: WalletStatTile(label: 'delivery_tips_earned'.tr, value: myAccountController.earningReportModel?.totalDmTips ?? 0, icon: Icons.volunteer_activism_outlined, tone: WalletTone.amber),
+                    ),
+                    const SizedBox(height: 12),
+                    WalletTilePair(
+                      left: WalletStatTile(label: 'referral'.tr, value: myAccountController.earningReportModel?.totalReferal ?? 0, icon: Icons.group_add_outlined, tone: WalletTone.purple),
+                      right: WalletStatTile(label: 'loyalty_point'.tr, value: myAccountController.earningReportModel?.totalLoyaltyPointEarning ?? 0, icon: Icons.stars_outlined, tone: WalletTone.blue),
+                    ),
+                    const SizedBox(height: 22),
+
+                    WalletSectionHeader(
+                      text: 'earning_statement'.tr,
+                      padding: const EdgeInsets.only(bottom: 4),
+                      trailing: Text('${myAccountController.pageSize ?? 0} ${'result_found'.tr}', style: robotoMedium.copyWith(fontSize: 13, color: t.textMuted)),
+                    ),
+
+                  ])),
+                ),
+
+                /// the tabs stay at the top while the list scrolls
+                SliverPersistentHeader(
+                  pinned: true,
+                  delegate: _StickyTabBarDelegate(
+                    child: Container(
+                      color: t.page,
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                      child: WalletSegmented(
+                        labels: ['order'.tr, 'referral'.tr, 'loyalty_point'.tr],
+                        selected: _selectedTabIndex,
+                        onChanged: (int index) {
+                          if(index != _selectedTabIndex) {
+                            _onTabChanged(index);
+                          }
+                        },
+                      ),
                     ),
                   ),
                 ),
-              ),
 
-              // Earning Statement Header
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeDefault),
-                  child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    Text('earning_statement'.tr, style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeLarge, color: Theme.of(context).hintColor)),
-                    Text('${myAccountController.pageSize ?? 0} ${'result_found'.tr}', style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeLarge, color: Theme.of(context).hintColor)),
-                  ]),
-                ),
-              ),
-              
-              const SliverToBoxAdapter(
-                child: SizedBox(height: Dimensions.paddingSizeSmall),
-              ),
-
-              // Sticky Tab Bar
-              SliverPersistentHeader(
-                pinned: true,
-                delegate: _StickyTabBarDelegate(
-                  child: Container(
-                    color: Theme.of(context).scaffoldBackgroundColor,
-                    padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeDefault),
-                    child: Row(children: [
-                      _EarningTab(
-                        selectedIndex: _selectedTabIndex, onTabChanged: _onTabChanged,
-                        title: 'order'.tr,
-                        index: 0,
-                      ),
-                      _EarningTab(
-                        selectedIndex: _selectedTabIndex, onTabChanged: _onTabChanged,
-                        title: 'referral'.tr,
-                        index: 1,
-                      ),
-                      _EarningTab(
-                        selectedIndex: _selectedTabIndex, onTabChanged: _onTabChanged,
-                        title: 'loyalty_point'.tr,
-                        index: 2,
-                      ),
-                    ]),
-                  ),
-                ),
-              ),
-
-              const SliverToBoxAdapter(
-                child: SizedBox(height: Dimensions.paddingSizeSmall),
-              ),
-
-              // Earnings List — DecoratedSliver keeps the CustomCard look (bg/border/rounded/shadow)
-              // while the inner list stays a lazy SliverList instead of an eager shrinkWrap ListView.
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeDefault),
-                sliver: DecoratedSliver(
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).cardColor,
-                    borderRadius: BorderRadius.circular(Dimensions.radiusDefault),
-                    border: Border.all(color: Get.isDarkMode ? const Color(0xff171515) : const Color(0xff9a9a9a), width: 0.2),
-                    boxShadow: [BoxShadow(color: Get.isDarkMode ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.05), blurRadius: 20, spreadRadius: 0, offset: const Offset(0, 5))],
-                  ),
-                  sliver: SliverPadding(
-                    padding: const EdgeInsets.all(Dimensions.paddingSizeDefault),
+                // Earnings List - DecoratedSliver draws the white card while the inner list stays a lazy SliverList.
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                  sliver: DecoratedSliver(
+                    decoration: walletCardDecoration(t),
                     sliver: _selectedTabIndex == 0 ? OrderViewWidget(myAccountController: myAccountController)
                         : _selectedTabIndex == 1 ? ReferViewWidget(myAccountController: myAccountController)
                         : LoyaltyViewWidget(myAccountController: myAccountController),
                   ),
                 ),
-              ),
 
-              const SliverToBoxAdapter(
-                child: SizedBox(height: Dimensions.paddingSizeDefault),
-              ),
-            ],
+                SliverToBoxAdapter(child: SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom)),
+              ],
+            ),
           );
         }),
       );
     });
   }
 
-}
-
-class _EarningTab extends StatelessWidget {
-  final int selectedIndex;
-  final Function(int) onTabChanged;
-  final String title;
-  final int index;
-  const _EarningTab({required this.selectedIndex, required this.onTabChanged, required this.title, required this.index});
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () {
-        if(index != selectedIndex) {
-          onTabChanged(index);
-        }
-      },
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(Dimensions.radiusExtraLarge),
-          color: selectedIndex == index ? Theme.of(context).primaryColor : null,
-          border: Border.all(color: selectedIndex == index ? Theme.of(context).primaryColor : Theme.of(context).disabledColor),
-        ),
-        margin: const EdgeInsets.only(top: Dimensions.paddingSizeExtraSmall, bottom: Dimensions.paddingSizeExtraSmall, right: Dimensions.paddingSizeSmall),
-        padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeDefault),
-        alignment: Alignment.center,
-        child: Text(
-          title,
-          style: robotoMedium.copyWith(
-            color: selectedIndex == index ? Theme.of(context).cardColor : Theme.of(context).textTheme.bodyLarge!.color!.withValues(alpha: 0.6),
-            fontSize: Dimensions.fontSizeLarge,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _EarningCard extends StatelessWidget {
-  final String image;
-  final double price;
-  final String title;
-  const _EarningCard({required this.image, required this.price, required this.title});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 170,
-      margin: const EdgeInsets.only(right: Dimensions.paddingSizeSmall),
-      padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeDefault, vertical: Dimensions.paddingSizeSmall),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(Dimensions.radiusDefault),
-        border: Border.all(color: Theme.of(context).disabledColor.withValues(alpha: 0.3), width: 1),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Image.asset(image, height: 30, width: 30),
-        const SizedBox(height: Dimensions.paddingSizeDefault),
-
-        Text(
-          PriceConverterHelper.convertPrice(price),
-          style: robotoBold.copyWith(fontSize: Dimensions.fontSizeExtraLarge),
-        ),
-        const SizedBox(height: Dimensions.paddingSizeExtraSmall - 2),
-
-        Text(title, style: robotoMedium.copyWith(color: Theme.of(context).hintColor)),
-      ]),
-    );
-  }
 }
 
 // Sticky Tab Bar Delegate
@@ -376,10 +240,10 @@ class _StickyTabBarDelegate extends SliverPersistentHeaderDelegate {
   _StickyTabBarDelegate({required this.child});
 
   @override
-  double get minExtent => 50;
+  double get minExtent => 66;
 
   @override
-  double get maxExtent => 50;
+  double get maxExtent => 66;
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
@@ -388,6 +252,6 @@ class _StickyTabBarDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(_StickyTabBarDelegate oldDelegate) {
-    return oldDelegate.maxExtent != 50 || oldDelegate.minExtent != 50 || child != oldDelegate.child;
+    return true;
   }
 }

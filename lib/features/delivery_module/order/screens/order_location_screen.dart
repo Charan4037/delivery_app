@@ -9,8 +9,10 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/controllers/order_controller.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/domain/models/order_model.dart';
 import 'package:sixam_mart_delivery/features/profile/controllers/profile_controller.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/util/dimensions.dart';
 import 'package:sixam_mart_delivery/util/images.dart';
+import 'package:sixam_mart_delivery/features/delivery_module/order/widgets/order_route_animator.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_app_bar_widget.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/widgets/location_card_widget.dart';
 
@@ -25,13 +27,29 @@ class OrderLocationScreen extends StatefulWidget {
   State<OrderLocationScreen> createState() => _OrderLocationScreenState();
 }
 
-class _OrderLocationScreenState extends State<OrderLocationScreen> {
+class _OrderLocationScreenState extends State<OrderLocationScreen> with TickerProviderStateMixin {
   GoogleMapController? _controller;
+  late final OrderRouteAnimator _route;
   final Set<Marker> _markers = HashSet<Marker>();
 
   @override
   void initState() {
     super.initState();
+    _route = OrderRouteAnimator(vsync: this, onChanged: () {
+      if(mounted) {
+        setState(() {});
+      }
+    }, onFocus: (LatLngBounds bounds) {
+      try {
+        _controller?.animateCamera(CameraUpdate.newLatLngBounds(bounds, 70));
+      } catch (_) {}
+    });
+  }
+
+  @override
+  void dispose() {
+    _route.dispose();
+    super.dispose();
   }
 
   @override
@@ -40,6 +58,7 @@ class _OrderLocationScreenState extends State<OrderLocationScreen> {
     bool parcel = widget.orderModel.orderType == 'parcel';
 
     return Scaffold(
+      backgroundColor: ProfileTokens.of(context).page,
 
       appBar: CustomAppBarWidget(title: 'order_location'.tr),
 
@@ -54,6 +73,8 @@ class _OrderLocationScreenState extends State<OrderLocationScreen> {
               minMaxZoomPreference: const MinMaxZoomPreference(0, 16),
               zoomControlsEnabled: false,
               markers: _markers,
+              polylines: _route.polylines,
+              padding: EdgeInsets.only(bottom: MediaQuery.sizeOf(context).height * 0.34, top: 8),
               onMapCreated: (GoogleMapController controller) {
                 _controller = controller;
                 setMarker(widget.orderModel, parcel);
@@ -61,11 +82,25 @@ class _OrderLocationScreenState extends State<OrderLocationScreen> {
             );
           }),
 
+          /// what the two roads mean, and a button to draw them again
+          if(_route.hasRoute) Positioned(
+            top: 12, left: 12, right: 12,
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: OrderRouteLegend(pickupLabel: 'pickup'.tr, dropLabel: 'deliver_to'.tr))),
+              const SizedBox(width: 10),
+              OrderRouteReplayButton(onTap: _route.replay),
+            ]),
+          ),
+
+          /// the request card floats at the bottom of the map; on a wide screen it stays centred and not wider than 600
           Positioned(
             bottom: Dimensions.paddingSizeSmall, left: Dimensions.paddingSizeSmall, right: Dimensions.paddingSizeSmall,
-            child: LocationCardWidget(
-              orderModel: widget.orderModel, orderController: widget.orderController,
-              onTap: widget.onTap, index: widget.index,
+            child: Align(
+              alignment: Alignment.bottomCenter, heightFactor: 1,
+              child: LocationCardWidget(
+                orderModel: widget.orderModel, orderController: widget.orderController,
+                onTap: widget.onTap, index: widget.index,
+              ),
             ),
           ),
 
@@ -190,6 +225,17 @@ class _OrderLocationScreenState extends State<OrderLocationScreen> {
       }
     }
     setState(() {});
+    /// let the page and the map finish opening first, so the road work does not compete with them
+    Future.delayed(const Duration(milliseconds: 500), () {
+      if(mounted) {
+        _loadRoute(orderModel, parcel);
+      }
+    });
+  }
+
+  /// Asks the server for the roads (you -> pick-up, pick-up -> customer) and draws them one after the other; the map follows them.
+  Future<void> _loadRoute(OrderModel orderModel, bool parcel) async {
+    await _route.loadFor(order: orderModel, parcel: parcel, orderController: widget.orderController);
   }
 
   Future<Uint8List> convertAssetToUnit8List(String imagePath, {int width = 50}) async {

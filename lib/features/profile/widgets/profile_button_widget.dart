@@ -1,9 +1,10 @@
-import 'package:flutter/cupertino.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
-import 'package:sixam_mart_delivery/util/styles.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
+import 'package:sixam_mart_delivery/features/profile/widgets/profile_section_widget.dart';
+import 'package:sixam_mart_delivery/util/styles.dart';
 
+/// A single tappable card (icon tile, label, arrow - or a switch when [isButtonActive] is given). The profile page itself uses
+/// the grouped rows of ProfileSectionWidget; this one is for a lone row that needs its own card.
 class ProfileButtonWidget extends StatelessWidget {
   final IconData? icon;
   final String? iconImage;
@@ -17,41 +18,42 @@ class ProfileButtonWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap as void Function()?,
-      child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: Dimensions.paddingSizeSmall,
-          vertical: isButtonActive != null ? Dimensions.paddingSizeExtraSmall : Dimensions.paddingSizeDefault,
-        ),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(5),
-          boxShadow: [BoxShadow(color: Colors.grey[Get.isDarkMode ? 850 : 200]!, spreadRadius: 1, blurRadius: 5)],
-        ),
-        child: Row(children: [
+    final ProfileTokens t = ProfileTokens.of(context);
+    final BorderRadius radius = BorderRadius.circular(18);
 
-          iconImage != null ? Image.asset(
-            iconImage!,
-            height: 25, width: 25,
-            color: Theme.of(context).disabledColor,
-          ) : Icon(icon, size: 25, color: Theme.of(context).disabledColor),
+    return Container(
+      decoration: BoxDecoration(color: t.card, borderRadius: radius, border: Border.all(color: t.cardBorder), boxShadow: t.cardShadow),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap as void Function()?,
+          borderRadius: radius,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 60),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(children: [
 
-          const SizedBox(width: Dimensions.paddingSizeSmall),
+                Container(
+                  height: 36, width: 36,
+                  decoration: BoxDecoration(color: t.tileBg, borderRadius: BorderRadius.circular(11), border: Border.all(color: t.tileBorder, width: 1.5)),
+                  child: Center(child: iconImage != null
+                      ? Image.asset(iconImage!, height: 19, width: 19, color: t.brandDark)
+                      : Icon(icon, size: 19, color: t.brandDark)),
+                ),
+                const SizedBox(width: 14),
 
-          Expanded(child: Text(title, style: robotoRegular)),
+                Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: robotoBold.copyWith(fontSize: 15, color: t.text))),
+                const SizedBox(width: 8),
 
-          isButtonActive != null ? Transform.scale(
-            scale: 0.7,
-            child: CupertinoSwitch(
-              value: isButtonActive!,
-              onChanged: (bool? value) => onTap(),
-              activeTrackColor: Theme.of(context).primaryColor,
-              inactiveTrackColor: Theme.of(context).primaryColor.withValues(alpha: 0.5),
+                isButtonActive != null
+                    ? ProfileSwitch(value: isButtonActive!, onChanged: () => onTap())
+                    : const ProfileChevron(),
+
+              ]),
             ),
-          ) : const SizedBox(),
-
-        ]),
+          ),
+        ),
       ),
     );
   }

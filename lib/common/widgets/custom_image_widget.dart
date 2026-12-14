@@ -10,11 +10,13 @@ class CustomImageWidget extends StatelessWidget {
   final bool isNotification;
   final int? cacheWidth;
   final int? cacheHeight;
+  /// Optional round corners for the picture (callers that already clip it can leave this out).
+  final BorderRadius? borderRadius;
 
   const CustomImageWidget({
     super.key, required this.image, this.height, this.width,
     this.fit = BoxFit.cover, this.isNotification = false,
-    this.cacheWidth, this.cacheHeight,
+    this.cacheWidth, this.cacheHeight, this.borderRadius,
   });
 
   @override
@@ -26,11 +28,13 @@ class CustomImageWidget extends StatelessWidget {
       cacheWidth: cacheWidth, cacheHeight: cacheHeight,
     );
 
-    return CachedNetworkImage(
+    final Widget picture = CachedNetworkImage(
       imageUrl: image, height: height, width: width, fit: fit,
       memCacheWidth: cacheWidth, memCacheHeight: cacheHeight,
       placeholder: (context, url) => placeholderWidget(),
       errorWidget: (context, url, error) => placeholderWidget(),
     );
+
+    return borderRadius != null ? ClipRRect(borderRadius: borderRadius!, child: picture) : picture;
   }
 }

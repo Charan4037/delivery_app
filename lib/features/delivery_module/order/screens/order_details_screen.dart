@@ -1,9 +1,14 @@
 import 'dart:async';
 import 'package:dotted_border/dotted_border.dart';
 import 'package:photo_view/photo_view.dart';
+import 'package:sixam_mart_delivery/common/widgets/custom_loader.dart';
+import 'package:sixam_mart_delivery/common/widgets/flow_widgets.dart';
+import 'package:sixam_mart_delivery/common/widgets/order_card_tokens.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/controllers/order_controller.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/widgets/bottom_view/parcel_bottom_view.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/widgets/bottom_view/regular_order_bottom_view.dart';
+import 'package:sixam_mart_delivery/features/delivery_module/order/widgets/order_design_widgets.dart';
 import 'package:sixam_mart_delivery/features/splash/controllers/splash_controller.dart';
 import 'package:sixam_mart_delivery/features/notification/domain/models/notification_body_model.dart';
 import 'package:sixam_mart_delivery/features/chat/domain/models/conversation_model.dart';
@@ -16,7 +21,6 @@ import 'package:sixam_mart_delivery/helper/responsive_helper.dart';
 import 'package:sixam_mart_delivery/helper/route_helper.dart';
 import 'package:sixam_mart_delivery/helper/string_extension.dart';
 import 'package:sixam_mart_delivery/util/app_constants.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
 import 'package:sixam_mart_delivery/util/styles.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_app_bar_widget.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_image_widget.dart';
@@ -89,6 +93,8 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> with WidgetsBin
 
   @override
   Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
+
     return PopScope(
       canPop: true,
       onPopInvokedWithResult: (didPop, result) async{
@@ -101,7 +107,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> with WidgetsBin
         }
       },
       child: Scaffold(
-        backgroundColor: Theme.of(context).cardColor,
+        backgroundColor: t.page,
         appBar: CustomAppBarWidget(title: 'order_details'.tr, onBackPressed: (){
         if(widget.fromNotification || widget.fromLocationScreen) {
             Get.offAllNamed(RouteHelper.getInitialRoute());
@@ -116,7 +122,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> with WidgetsBin
 
             bool restConfModel = Get.find<SplashController>().configModel!.orderConfirmationModel != 'deliveryman';
 
-            bool? parcel, pickedUp, cod, wallet, partialPay, offlinePay, digitalyPaid;
+            bool? parcel, pickedUp, partialPay, digitalyPaid;
 
             bool showDeliveryConfirmImage = false;
 
@@ -179,651 +185,309 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> with WidgetsBin
             if(controllerOrderModel != null){
               parcel = controllerOrderModel.orderType == 'parcel';
               pickedUp = controllerOrderModel.orderStatus == AppConstants.pickedUp;
-              cod = controllerOrderModel.paymentMethod == 'cash_on_delivery';
-              wallet = controllerOrderModel.paymentMethod == 'wallet';
               digitalyPaid = controllerOrderModel.paymentMethod == 'ssl_commerz';
               partialPay = controllerOrderModel.paymentMethod == 'partial_payment';
-              offlinePay = controllerOrderModel.paymentMethod == 'offline_payment';
 
               showDeliveryConfirmImage = pickedUp && Get.find<SplashController>().configModel!.dmPictureUploadStatus! && controllerOrderModel.orderStatus != 'delivered';
             }
 
-            return (orderController.orderDetailsModel != null && controllerOrderModel != null) ? Column(children: [
+            if(orderController.orderDetailsModel == null || controllerOrderModel == null) {
+              return const CustomLoaderWidget();
+            }
 
-              Expanded(child: SingleChildScrollView(
-                padding: EdgeInsets.all(Dimensions.paddingSizeDefault),
-                physics: const ClampingScrollPhysics(),
+            /// The page is a stack of cards, each one a separate part of the order; they all share the order's status colour.
+            final OrderStatusStyle tone = OrderStatusStyle.of(controllerOrderModel.orderStatus, dark: t.dark);
+            final SplashController splash = Get.find<SplashController>();
+            final bool addOnEnabled = splash.getModuleConfig(order!.moduleType).addOn!;
+            final bool returnedParcel = parcel! && order.orderStatus == AppConstants.canceled && !(order.parcelCancellation?.beforePickup == 1);
+            /// Lines sharing a `bogo_group_id` are one BOGO offer and lines sharing a
+            /// `bundle_group_id` are one bundle package — each shows as a single card
+            /// instead of loose rows that look like separate purchases.
+            final List<Object> groupedItems = groupBundleOrderDetails(groupedOrderDetails(orderController.orderDetailsModel!));
+            final bool isFood = orderController.orderDetailsModel!.isNotEmpty && orderController.orderDetailsModel![0].itemDetails != null && orderController.orderDetailsModel![0].itemDetails!.moduleType == 'food';
+            final bool prescriptionOrder = controllerOrderModel.prescriptionOrder ?? false;
+            final bool hasAttachment = splash.getModule(controllerOrderModel.moduleType).orderAttachment!
+                && controllerOrderModel.orderAttachmentFullUrl != null && controllerOrderModel.orderAttachmentFullUrl!.isNotEmpty;
+            final bool hasProof = controllerOrderModel.orderStatus == 'delivered' && controllerOrderModel.orderProofFullUrl != null
+                && controllerOrderModel.orderProofFullUrl!.isNotEmpty;
+            final bool canMove = controllerOrderModel.orderStatus != 'delivered' && controllerOrderModel.orderStatus != 'failed'
+                && controllerOrderModel.orderStatus != 'canceled' && controllerOrderModel.orderStatus != 'refunded';
+
+            final List<Widget> sections = [
+
+              /// who pays and how, and the cutlery
+              FlowCard(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                 child: Column(children: [
+                  if(!prescriptionOrder) OrderInfoLine(
+                    icon: Icons.inventory_2_outlined, tone: tone,
+                    label: digitalyPaid == true && controllerOrderModel.chargePayer != null ? 'paid_by'.tr : parcel ? 'charge_payer'.tr : 'item'.tr,
+                    value: digitalyPaid == true && controllerOrderModel.chargePayer != null ? controllerOrderModel.chargePayer! : parcel ? controllerOrderModel.chargePayer!.tr : groupedItems.length.toString(),
+                    valueColor: t.brandDark,
+                  ),
+                  if(!prescriptionOrder) const OrderHairline(),
 
-                  Row(children: [
-                    Text('${parcel! ? 'delivery_id'.tr : 'order_id'.tr}:', style: robotoRegular),
-                    const SizedBox(width: Dimensions.paddingSizeExtraSmall),
+                  OrderInfoLine(
+                    icon: Icons.payments_outlined, tone: tone, label: 'payment'.tr,
+                    valueWidget: FlowPill(label: OrderUi.paymentText(controllerOrderModel.paymentMethod, detailed: true)),
+                  ),
 
-                    Text(controllerOrderModel.id.toString(), style: robotoBold),
-                    const SizedBox(width: Dimensions.paddingSizeExtraSmall),
+                  if(isFood) ...[
+                    const OrderHairline(),
+                    OrderInfoLine(
+                      icon: Icons.restaurant_rounded, tone: tone, label: 'cutlery'.tr,
+                      value: controllerOrderModel.cutlery! ? 'yes'.tr : 'no'.tr,
+                    ),
+                  ],
+                ]),
+              ),
 
-                    const Expanded(child: SizedBox()),
-                    Container(height: 7, width: 7,
+              /// what the customer asked for: notes, instructions, change to bring
+              if(controllerOrderModel.unavailableItemNote != null) CustomOrderDetailsCard(
+                title: '${'unavailable_item_note'.tr}: ', icon: Icons.info_outline_rounded,
+                metaValue: controllerOrderModel.unavailableItemNote!,
+              ),
+              if(controllerOrderModel.deliveryInstruction != null) CustomOrderDetailsCard(
+                title: '${'delivery_instruction'.tr}: ', icon: Icons.local_shipping_outlined,
+                metaValue: controllerOrderModel.deliveryInstruction!.tr,
+              ),
+              if(controllerOrderModel.bringChangeAmount != null && controllerOrderModel.bringChangeAmount! > 0) OrderNoteBox(
+                icon: Icons.currency_exchange_rounded, accent: const Color(0xFF2F80ED),
+                text: '${'please_bring'.tr} ${PriceConverterHelper.convertPrice(controllerOrderModel.bringChangeAmount)} ${'in_change_for_the_customer_when_making_the_delivery'.tr}',
+              ),
+
+              /// the shop (or the sender) and the customer (or the receiver)
+              InfoCardWidget(
+                title: parcel ? 'sender_details'.tr : 'store_details'.tr,
+                icon: parcel ? Icons.person_pin_circle_outlined : Icons.storefront_outlined, tone: tone,
+                address: parcel ? controllerOrderModel.deliveryAddress : DeliveryAddress(address: controllerOrderModel.storeAddress),
+                image: parcel ? '' : '${controllerOrderModel.storeLogoFullUrl}',
+                name: parcel ? controllerOrderModel.deliveryAddress!.contactPersonName : controllerOrderModel.storeName,
+                phone: parcel ? controllerOrderModel.deliveryAddress!.contactPersonNumber : controllerOrderModel.storePhone,
+                latitude: parcel ? controllerOrderModel.deliveryAddress!.latitude : controllerOrderModel.storeLat,
+                longitude: parcel ? controllerOrderModel.deliveryAddress!.longitude : controllerOrderModel.storeLng,
+                showButton: canMove,
+                isStore: parcel ? false : true, isChatAllow: showChatPermission,
+                messageOnTap: () => Get.toNamed(RouteHelper.getChatRoute(
+                  notificationBody: NotificationBodyModel(
+                    orderId: controllerOrderModel.id, vendorId: orderController.orderDetailsModel![0].vendorId,
+                  ),
+                  user: User(
+                    id: controllerOrderModel.storeId, fName: controllerOrderModel.storeName,
+                    imageFullUrl: controllerOrderModel.storeLogoFullUrl, phone: controllerOrderModel.storePhone
+                  ),
+                )),
+                order: order,
+              ),
+
+              InfoCardWidget(
+                title: parcel ? 'receiver_details'.tr : 'customer_contact_details'.tr,
+                icon: Icons.person_outline_rounded, tone: tone,
+                address: parcel ? controllerOrderModel.receiverDetails : controllerOrderModel.deliveryAddress,
+                image: parcel ? '' : controllerOrderModel.customer != null ? '${controllerOrderModel.customer!.imageFullUrl}' : '',
+                name: parcel ? controllerOrderModel.receiverDetails!.contactPersonName : controllerOrderModel.deliveryAddress!.contactPersonName,
+                phone: parcel ? controllerOrderModel.receiverDetails!.contactPersonNumber : controllerOrderModel.deliveryAddress!.contactPersonNumber,
+                latitude: parcel ? controllerOrderModel.receiverDetails!.latitude : controllerOrderModel.deliveryAddress!.latitude,
+                longitude: parcel ? controllerOrderModel.receiverDetails!.longitude : controllerOrderModel.deliveryAddress!.longitude,
+                showButton: canMove,
+                isStore: parcel ? false : true, isChatAllow: showChatPermission,
+                messageOnTap: () => Get.toNamed(RouteHelper.getChatRoute(
+                  notificationBody: NotificationBodyModel(
+                    orderId: controllerOrderModel.id, customerId: controllerOrderModel.customer!.id,
+                  ),
+                  user: User(
+                    id: controllerOrderModel.customer!.id, fName: controllerOrderModel.customer!.fName,
+                    lName: controllerOrderModel.customer!.lName, imageFullUrl: controllerOrderModel.customer!.imageFullUrl,
+                      phone: controllerOrderModel.customer?.phone,
+                  ),
+                )),
+                order: order,
+              ),
+
+              /// the parcel's kind, or the items
+              if(parcel) OrderSectionCard(
+                icon: Icons.inventory_2_outlined, title: 'parcel_category'.tr, tone: tone,
+                child: controllerOrderModel.parcelCategory != null ? Row(children: [
+                  ClipRRect(borderRadius: BorderRadius.circular(12), child: CustomImageWidget(
+                    image: '${controllerOrderModel.parcelCategory!.imageFullUrl}',
+                    height: 44, width: 44, fit: BoxFit.cover,
+                    cacheWidth: context.cacheSize(44),
+                  )),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(
+                      controllerOrderModel.parcelCategory!.name ?? '', maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: robotoBold.copyWith(fontSize: 14.5, color: t.text),
+                    ),
+                    if((controllerOrderModel.parcelCategory!.description ?? '').isNotEmpty) Text(
+                      controllerOrderModel.parcelCategory!.description!, maxLines: 2, overflow: TextOverflow.ellipsis,
+                      style: robotoRegular.copyWith(fontSize: 13, height: 1.3, color: t.textMuted),
+                    ),
+                  ])),
+                ]) : Text('no_parcel_category_data_found'.tr, style: robotoMedium.copyWith(fontSize: 14, color: t.textMuted)),
+              ) else if(groupedItems.isNotEmpty) OrderSectionCard(
+                icon: Icons.shopping_bag_outlined, title: 'item_info'.tr, tone: tone,
+                subtitle: '${groupedItems.length} ${groupedItems.length > 1 ? 'items'.tr : 'item'.tr}',
+                child: Column(children: [
+                  for(int index = 0; index < groupedItems.length; index++) ...[
+                    if(index > 0) const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: OrderHairline()),
+                    () {
+                      final Object item = groupedItems[index];
+                      return item is BogoOrderItemGroup
+                          ? BogoOrderItemWidget(group: item)
+                          : item is BundleOrderItemGroup
+                          ? BundleOrderItemWidget(group: item)
+                          : OrderItemWidget(order: controllerOrderModel, orderDetails: item as OrderDetailsModel);
+                    }(),
+                  ],
+                ]),
+              ),
+
+              /// a cancelled parcel: who cancelled, why, and the return fee
+              if(parcel && order.parcelCancellation != null) _cancellationCard(order, t),
+
+              if(controllerOrderModel.orderNote != null && controllerOrderModel.orderNote!.isNotEmpty) OrderSectionCard(
+                icon: Icons.sticky_note_2_outlined, title: 'additional_note'.tr, tone: tone,
+                child: OrderSoftBox(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  child: Text(controllerOrderModel.orderNote!, style: robotoRegular.copyWith(fontSize: 14, height: 1.4, color: t.text)),
+                ),
+              ),
+
+              if(hasAttachment) OrderSectionCard(
+                icon: Icons.description_outlined, title: 'prescription'.tr, tone: tone,
+                child: _pictureGrid(context, controllerOrderModel.orderAttachmentFullUrl!),
+              ),
+
+              if(hasProof) OrderSectionCard(
+                icon: Icons.verified_outlined, title: 'order_proof'.tr, tone: tone,
+                child: _pictureGrid(context, controllerOrderModel.orderProofFullUrl!),
+              ),
+
+              /// the bill
+              OrderSectionCard(
+                icon: Icons.receipt_long_rounded, title: 'billing_summary'.tr, tone: tone,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+
+                  if(!parcel) OrderBillLine(label: 'item_price'.tr, amount: PriceConverterHelper.convertPrice(itemsPrice)),
+
+                  if(addOnEnabled) ...[
+                    OrderBillLine(label: 'addons'.tr, amount: '(+) ${PriceConverterHelper.convertPrice(addOns)}'),
+                    const Padding(padding: EdgeInsets.symmetric(vertical: 4), child: OrderHairline()),
+                    OrderBillLine(label: 'subtotal'.tr, amount: PriceConverterHelper.convertPrice(subTotal), strong: true),
+                  ],
+
+                  if(!parcel) OrderBillLine(label: 'discount'.tr, amount: '(-) ${PriceConverterHelper.convertPrice(discount)}'),
+                  if(couponDiscount > 0) OrderBillLine(label: 'coupon_discount'.tr, amount: '(-) ${PriceConverterHelper.convertPrice(couponDiscount)}'),
+                  if(proDiscount > 0) OrderBillLine(label: 'pro_discount'.tr, amount: '(-) ${PriceConverterHelper.convertPrice(proDiscount)}'),
+                  if(referrerBonusAmount > 0) OrderBillLine(label: 'referral_discount'.tr, amount: '(-) ${PriceConverterHelper.convertPrice(referrerBonusAmount)}'),
+
+                  OrderBillLine(label: 'delivery_fee'.tr, amount: '(+) ${PriceConverterHelper.convertPrice(deliveryCharge)}'),
+
+                  if(deliveryTypeAmount != 0) OrderBillLine(
+                    label: deliveryTypeAmount > 0 ? 'express_delivery_charge'.tr : 'slightly_delay_delivery'.tr,
+                    amount: '(${deliveryTypeAmount > 0 ? '+' : '-'}) ${PriceConverterHelper.convertPrice(deliveryTypeAmount.abs())}',
+                  ),
+
+                  OrderBillLine(label: 'delivery_man_tips'.tr, amount: '(+) ${PriceConverterHelper.convertPrice(dmTips)}'),
+
+                  if(extraPackagingAmount > 0) OrderBillLine(label: 'extra_packaging'.tr, amount: '(+) ${PriceConverterHelper.convertPrice(extraPackagingAmount)}'),
+
+                  if(order.additionalCharge != null && order.additionalCharge! > 0) OrderBillLine(
+                    label: splash.configModel!.additionalChargeName ?? '', amount: '(+) ${PriceConverterHelper.convertPrice(order.additionalCharge)}',
+                  ),
+
+                  if(tax != 0 && !taxIncluded) OrderBillLine(label: 'vat_tax'.tr, amount: '(+) ${PriceConverterHelper.convertPrice(tax)}'),
+
+                  const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: OrderHairline()),
+
+                  if(partialPay!) DottedBorder(
+                    options: RoundedRectDottedBorderOptions(
+                      color: t.brand,
+                      strokeWidth: 1,
+                      strokeCap: StrokeCap.butt,
+                      dashPattern: const [8, 5],
+                      padding: const EdgeInsets.all(0),
+                      radius: const Radius.circular(14),
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: controllerOrderModel.orderStatus?.toLowerCase() == "canceled" ? Colors.red : Colors.green,
+                        color: !restConfModel ? t.brand.withValues(alpha: t.dark ? 0.14 : 0.06) : Colors.transparent,
+                        borderRadius: BorderRadius.circular(14),
                       ),
-                    ),
-                    const SizedBox(width: Dimensions.paddingSizeExtraSmall),
+                      child: Column(children: [
 
-                    Text(controllerOrderModel.orderStatus!.tr, style: robotoBold),
-                  ]),
+                        OrderBillLine(label: 'total_amount'.tr, amount: PriceConverterHelper.convertPrice(total), strong: true, amountColor: t.brandDark),
 
-                  const SizedBox(height: Dimensions.paddingSizeLarge),
+                        OrderBillLine(
+                          label: 'paid_by_wallet'.tr, amount: PriceConverterHelper.convertPrice(order.payments![0].amount),
+                          strong: !restConfModel,
+                        ),
 
-                  parcel && order?.orderStatus == AppConstants.canceled && !(order?.parcelCancellation?.beforePickup == 1) ? Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    Text('return_date_and_time'.tr, style: robotoRegular),
-
-                    Text(order?.parcelCancellation?.returnDate != null ? DateConverterHelper.dateTimeStringToDateTime(order!.parcelCancellation!.returnDate!) : 'not_set_yet'.tr, style: robotoRegular),
-                  ]) : const SizedBox(),
-
-                  controllerOrderModel.scheduleAt != null &&  controllerOrderModel.scheduleAt!.isNotEmpty ? Column(children: [
-                    Row(children: [
-                      Text('${(controllerOrderModel.scheduled ?? false) ? 'schedule'.tr : "order_date".tr} ', style: robotoRegular),
-                      const Expanded(child: SizedBox()),
-
-                      Text(
-                        DateConverterHelper.dateTimeStringToDateTime(controllerOrderModel.scheduleAt!),
-                        style: robotoRegular,
-                      ),
-                    ]),
-                    const SizedBox(height: Dimensions.paddingSizeLarge),
-                  ]) : const SizedBox(),
-
-                  SizedBox(height: parcel && order?.orderStatus == AppConstants.canceled && !(order?.parcelCancellation?.beforePickup == 1) ? Dimensions.paddingSizeLarge : 0),
-
-                  EstimatedDeliveryWidget(order: controllerOrderModel, detailsEta: orderController.orderDetailsEta),
-
-                  Row(children: [
-
-                    if(!(controllerOrderModel.prescriptionOrder ?? false)) ... [
-                      Text('${digitalyPaid == true && controllerOrderModel.chargePayer != null ? 'paid_by'.tr : parcel ? 'charge_payer'.tr : 'item'.tr}:', style: robotoRegular),
-                      const SizedBox(width: Dimensions.paddingSizeExtraSmall),
-                      Text(
-                        digitalyPaid == true && controllerOrderModel.chargePayer != null ? controllerOrderModel.chargePayer! : parcel ? controllerOrderModel.chargePayer!.tr : groupBundleOrderDetails(groupedOrderDetails(orderController.orderDetailsModel!)).length.toString(),
-                        style: robotoMedium.copyWith(color: Theme.of(context).primaryColor),
-                      ),
-                    ],
-                    const Expanded(child: SizedBox()),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeSmall, vertical: Dimensions.paddingSizeExtraSmall),
-                      decoration: BoxDecoration(color: Theme.of(context).primaryColor.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(5)),
-                      child: Text(
-                        cod! ? 'cod'.tr : wallet! ? 'wallet'.tr : partialPay! ? 'partially_pay'.tr : offlinePay! ? 'offline_payment'.tr : 'digitally_paid'.tr,
-                        style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeExtraSmall, color: Theme.of(context).primaryColor),
-                      )
-                    )
-                  ]),
-
-                  orderController.orderDetailsModel!.isNotEmpty && orderController.orderDetailsModel![0].itemDetails != null && orderController.orderDetailsModel![0].itemDetails!.moduleType == 'food' ? Column(children: [
-                    const SizedBox(height: Dimensions.paddingSizeLarge),
-                    Row(children: [
-                      Text('${'cutlery'.tr} ', style: robotoRegular),
-                      const Expanded(child: SizedBox()),
-
-                      Text(
-                        controllerOrderModel.cutlery! ? 'yes'.tr : 'no'.tr,
-                        style: robotoRegular,
-                      ),
-                    ]),
-                  ]) : const SizedBox(),
-
-                  SizedBox(height: Dimensions.paddingSizeSmall),
-                  Divider(thickness: 1, color: Theme.of(context).disabledColor.withValues(alpha: 0.05)),
-                  SizedBox(height: Dimensions.paddingSizeExtraSmall),
-
-                  controllerOrderModel.unavailableItemNote != null ?
-                    CustomOrderDetailsCard(
-                      title: '${'unavailable_item_note'.tr}: ' ,
-                      metaValue: controllerOrderModel.unavailableItemNote!,
-                    ) : const SizedBox(),
-                  SizedBox(height: controllerOrderModel.unavailableItemNote != null ? Dimensions.paddingSizeSmall : 0),
-
-                  controllerOrderModel.deliveryInstruction != null ?
-                  CustomOrderDetailsCard(
-                    title: '${'delivery_instruction'.tr}: ' ,
-                    metaValue: controllerOrderModel.deliveryInstruction!.tr,
-                  ) : const SizedBox(),
-
-                  SizedBox(height: controllerOrderModel.deliveryInstruction != null ? Dimensions.paddingSizeSmall : 0),
-
-                  controllerOrderModel.bringChangeAmount != null && controllerOrderModel.bringChangeAmount! > 0 ?
-                  Container(
-                    width: double.infinity,
-                    margin: EdgeInsets.only(top: Dimensions.paddingSizeSmall),
-                    padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
-                    decoration: BoxDecoration(
-                      color: const Color(0XFF009AF1).withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-                    ),
-                    child: RichText(
-                      text: TextSpan(children: [
-                        TextSpan(text: 'please_bring'.tr, style: robotoRegular.copyWith(color: Theme.of(context).textTheme.bodyLarge?.color)),
-                        TextSpan(text: ' ${PriceConverterHelper.convertPrice(controllerOrderModel.bringChangeAmount)}', style: robotoMedium.copyWith(color: Theme.of(context).textTheme.bodyLarge?.color)),
-                        TextSpan(text: ' ${'in_change_for_the_customer_when_making_the_delivery'.tr}', style: robotoRegular.copyWith(color: Theme.of(context).textTheme.bodyLarge?.color)),
+                        OrderBillLine(
+                          label: '${order.payments?[1].paymentStatus == 'paid' ? 'paid_by'.tr : 'due_amount'.tr} (${order.payments![1].paymentMethod?.tr})',
+                          amount: PriceConverterHelper.convertPrice(order.payments![1].amount),
+                          strong: !restConfModel,
+                        ),
                       ]),
                     ),
-                  ) : const SizedBox(),
-                  const SizedBox(height: Dimensions.paddingSizeSmall),
-
-                  InfoCardWidget(
-                    title: parcel ? 'sender_details'.tr : 'store_details'.tr,
-                    address: parcel ? controllerOrderModel.deliveryAddress : DeliveryAddress(address: controllerOrderModel.storeAddress),
-                    image: parcel ? '' : '${controllerOrderModel.storeLogoFullUrl}',
-                    name: parcel ? controllerOrderModel.deliveryAddress!.contactPersonName : controllerOrderModel.storeName,
-                    phone: parcel ? controllerOrderModel.deliveryAddress!.contactPersonNumber : controllerOrderModel.storePhone,
-                    latitude: parcel ? controllerOrderModel.deliveryAddress!.latitude : controllerOrderModel.storeLat,
-                    longitude: parcel ? controllerOrderModel.deliveryAddress!.longitude : controllerOrderModel.storeLng,
-                    showButton: (controllerOrderModel.orderStatus != 'delivered' && controllerOrderModel.orderStatus != 'failed'
-                        && controllerOrderModel.orderStatus != 'canceled' && controllerOrderModel.orderStatus != 'refunded'),
-                    isStore: parcel ? false : true, isChatAllow: showChatPermission,
-                    messageOnTap: () => Get.toNamed(RouteHelper.getChatRoute(
-                      notificationBody: NotificationBodyModel(
-                        orderId: controllerOrderModel.id, vendorId: orderController.orderDetailsModel![0].vendorId,
-                      ),
-                      user: User(
-                        id: controllerOrderModel.storeId, fName: controllerOrderModel.storeName,
-                        imageFullUrl: controllerOrderModel.storeLogoFullUrl, phone: controllerOrderModel.storePhone
-                      ),
-                    )),
-                    order: order!,
-                  ),
-                  const SizedBox(height: Dimensions.paddingSizeLarge),
-
-                  InfoCardWidget(
-                    title: parcel ? 'receiver_details'.tr : 'customer_contact_details'.tr,
-                    address: parcel ? controllerOrderModel.receiverDetails : controllerOrderModel.deliveryAddress,
-                    image: parcel ? '' : controllerOrderModel.customer != null ? '${controllerOrderModel.customer!.imageFullUrl}' : '',
-                    name: parcel ? controllerOrderModel.receiverDetails!.contactPersonName : controllerOrderModel.deliveryAddress!.contactPersonName,
-                    phone: parcel ? controllerOrderModel.receiverDetails!.contactPersonNumber : controllerOrderModel.deliveryAddress!.contactPersonNumber,
-                    latitude: parcel ? controllerOrderModel.receiverDetails!.latitude : controllerOrderModel.deliveryAddress!.latitude,
-                    longitude: parcel ? controllerOrderModel.receiverDetails!.longitude : controllerOrderModel.deliveryAddress!.longitude,
-                    showButton: controllerOrderModel.orderStatus != 'delivered' && controllerOrderModel.orderStatus != 'failed'
-                        && controllerOrderModel.orderStatus != 'canceled' && controllerOrderModel.orderStatus != 'refunded',
-                    isStore: parcel ? false : true, isChatAllow: showChatPermission,
-                    messageOnTap: () => Get.toNamed(RouteHelper.getChatRoute(
-                      notificationBody: NotificationBodyModel(
-                        orderId: controllerOrderModel.id, customerId: controllerOrderModel.customer!.id,
-                      ),
-                      user: User(
-                        id: controllerOrderModel.customer!.id, fName: controllerOrderModel.customer!.fName,
-                        lName: controllerOrderModel.customer!.lName, imageFullUrl: controllerOrderModel.customer!.imageFullUrl,
-                          phone: controllerOrderModel.customer?.phone,
-                      ),
-                    )),
-                    order: order,
-                  ),
-                  const SizedBox(height: Dimensions.paddingSizeLarge),
-
-                  parcel ? Container(
-                    padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).cardColor,
-                      borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-                      boxShadow: Get.isDarkMode ? null : [BoxShadow(color: Colors.grey[200]!, spreadRadius: 1, blurRadius: 5)],
-                    ),
-                    child: controllerOrderModel.parcelCategory != null ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('parcel_category'.tr, style: robotoBold),
-                      const SizedBox(height: Dimensions.paddingSizeExtraSmall),
-                      Row(children: [
-                        ClipRRect(borderRadius: BorderRadius.circular(Dimensions.radiusSmall), child: CustomImageWidget(
-                          image: '${controllerOrderModel.parcelCategory!.imageFullUrl}',
-                          height: 35, width: 35, fit: BoxFit.cover,
-                          cacheWidth: context.cacheSize(35),
-                        )),
-                        const SizedBox(width: Dimensions.paddingSizeSmall),
-                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(
-                            controllerOrderModel.parcelCategory!.name!, maxLines: 1, overflow: TextOverflow.ellipsis,
-                            style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeSmall),
-                          ),
-                          Text(
-                            controllerOrderModel.parcelCategory!.description!, maxLines: 1, overflow: TextOverflow.ellipsis,
-                            style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeSmall, color: Theme.of(context).disabledColor),
-                          ),
-                        ])),
-                      ]),
-                    ]) : SizedBox(
-                      width: context.width,
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('parcel_category'.tr, style: robotoRegular),
-                        const SizedBox(height: Dimensions.paddingSizeExtraSmall),
-
-                        Text('no_parcel_category_data_found'.tr, style: robotoMedium),
-                      ]),
-                    ),
-                  ) : Container(
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).cardColor,
-                      borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-                      boxShadow: Get.isDarkMode ? null : [BoxShadow(color: Colors.grey[200]!, spreadRadius: 1, blurRadius: 5)],
-                    ),
-                    padding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                    child: Column(
-                      spacing: 10, crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('item_info'.tr, style: robotoBold.copyWith(fontSize: Dimensions.fontSizeDefault)),
-                        Builder(builder: (context) {
-                          /// Lines sharing a `bogo_group_id` are one BOGO offer and lines sharing a
-                          /// `bundle_group_id` are one bundle package — each shows as a single card
-                          /// instead of loose rows that look like separate purchases.
-                          final List<Object> groupedItems = groupBundleOrderDetails(groupedOrderDetails(orderController.orderDetailsModel!));
-                          return ListView.separated(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            itemCount: groupedItems.length,
-                            itemBuilder: (context, index) {
-                              final Object item = groupedItems[index];
-                              return item is BogoOrderItemGroup
-                                  ? BogoOrderItemWidget(group: item)
-                                  : item is BundleOrderItemGroup
-                                  ? BundleOrderItemWidget(group: item)
-                                  : OrderItemWidget(order: controllerOrderModel, orderDetails: item as OrderDetailsModel);
-                            },
-                            separatorBuilder: (context, index){
-                              return Divider(height: 25,);
-                            },
-                          );
-                        }),
-                      ],
-                    ),
-                  ),
-                  SizedBox(height: parcel && order.parcelCancellation != null ? Dimensions.paddingSizeLarge : 0),
-
-                  parcel && order.parcelCancellation != null ? Container(
-                    padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).cardColor,
-                      borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-                      boxShadow: Get.isDarkMode ? null : [BoxShadow(color: Colors.grey[200]!, spreadRadius: 1, blurRadius: 5)],
-                    ),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-
-                      order.parcelCancellation!.returnFee != null && order.parcelCancellation!.returnFee! > 0 ? Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).disabledColor.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(Dimensions.radiusDefault),
-                        ),
-                        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                          Text(order.orderStatus == AppConstants.returned ? 'collected_return_fee_from_customer'.tr : 'collect_return_fee_from_customer'.tr, style: robotoRegular),
-
-                          Text(PriceConverterHelper.convertPrice(order.parcelCancellation!.returnFee), style: robotoBold),
-                        ]),
-                      ) : const SizedBox(),
-                      SizedBox(height: order.parcelCancellation!.returnFee != null && order.parcelCancellation!.returnFee! > 0 ? Dimensions.paddingSizeSmall : 0),
-
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.error.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(Dimensions.radiusDefault),
-                        ),
-                        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                          Text('canceled_by'.tr, style: robotoRegular.copyWith(color: Theme.of(context).colorScheme.error)),
-
-                          Text(order.parcelCancellation?.cancelBy?.toTitleCase() ?? '', style: robotoRegular),
-                        ]),
-                      ),
-                      const SizedBox(height: Dimensions.paddingSizeSmall),
-
-                      order.parcelCancellation?.reason != null && order.parcelCancellation!.reason!.isNotEmpty ? Text('cancellation_reason'.tr, style: robotoSemiBold) : const SizedBox(),
-                      SizedBox(height: order.parcelCancellation?.reason != null && order.parcelCancellation!.reason!.isNotEmpty ? Dimensions.paddingSizeSmall : 0),
-
-                      order.parcelCancellation?.reason != null && order.parcelCancellation!.reason!.isNotEmpty ? Container(
-                          padding: const EdgeInsets.all(12),
-                          width: double.maxFinite,
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).disabledColor.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(Dimensions.radiusDefault),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: List.generate(order.parcelCancellation!.reason!.length, (index) {
-                              return Row(children: [
-                                Container(
-                                  height: 5, width: 5,
-                                  decoration: BoxDecoration(
-                                    color: Theme.of(context).textTheme.bodyLarge?.color?.withValues(alpha: 0.7),
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: Dimensions.paddingSizeSmall),
-
-                                Expanded(child: Text(order.parcelCancellation!.reason?[index] ?? '', style: robotoRegular.copyWith(color: Theme.of(context).textTheme.bodyLarge?.color?.withValues(alpha: 0.7)))),
-                              ]);
-                            },
-                            ),
-                          )) : const SizedBox(),
-                      SizedBox(height: order.parcelCancellation?.reason != null && order.parcelCancellation!.reason!.isNotEmpty ? Dimensions.paddingSizeSmall : 0),
-
-                      order.parcelCancellation?.note != null ? Text('comments'.tr, style: robotoSemiBold) : const SizedBox(),
-                      SizedBox(height: order.parcelCancellation?.note != null ? Dimensions.paddingSizeSmall : 0),
-
-                      order.parcelCancellation?.note != null ? Container(
-                        padding: const EdgeInsets.all(12),
-                        width: double.maxFinite,
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).disabledColor.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(Dimensions.radiusDefault),
-                        ),
-                        child: Text(order.parcelCancellation?.note ?? '', style: robotoRegular.copyWith(color: Theme.of(context).textTheme.bodyLarge?.color?.withValues(alpha: 0.7))),
-                      ) : const SizedBox(),
-                    ]),
-                  ) : const SizedBox(),
-
-                  (controllerOrderModel.orderNote != null && controllerOrderModel.orderNote!.isNotEmpty) ? Container(
-                    margin: !parcel ? EdgeInsets.only(top: Dimensions.paddingSizeLarge) : null,
-                    padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).cardColor,
-                      borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-                      boxShadow: Get.isDarkMode ? null : [BoxShadow(color: Colors.grey[200]!, spreadRadius: 1, blurRadius: 5)],
-                    ),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('additional_note'.tr, style: robotoBold.copyWith(fontSize: Dimensions.fontSizeDefault)),
-                      const SizedBox(height: Dimensions.paddingSizeSmall),
-                      Container(
-                        width: 1170,
-                        padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(5),
-                          border: Border.all(width: 1, color: Theme.of(context).disabledColor),
-                        ),
-                        child: Text(
-                          controllerOrderModel.orderNote!,
-                          style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeSmall, color: Theme.of(context).disabledColor),
-                        ),
-                      ),
-                    ]),
-                  ) : const SizedBox(),
-                  // SizedBox(height: (controllerOrderModel.orderNote != null && controllerOrderModel.orderNote!.isNotEmpty) ? Dimensions.paddingSizeLarge : 0),
-
-                  (Get.find<SplashController>().getModule(controllerOrderModel.moduleType).orderAttachment!
-                      && controllerOrderModel.orderAttachmentFullUrl != null && controllerOrderModel.orderAttachmentFullUrl!.isNotEmpty)
-                      ? Container(
-                        margin: EdgeInsets.only(top: Dimensions.paddingSizeLarge),
-                        padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).cardColor,
-                          borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-                          boxShadow: Get.isDarkMode ? null : [BoxShadow(color: Colors.grey[200]!, spreadRadius: 1, blurRadius: 5)],
-                        ),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('prescription'.tr, style: robotoRegular),
-                          const SizedBox(height: Dimensions.paddingSizeSmall),
-
-                          GridView.builder(
-                            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                              childAspectRatio: 1.5,
-                              crossAxisCount: ResponsiveHelper.isTab(context) ? 5 : 3,
-                              mainAxisSpacing: 10,
-                              crossAxisSpacing: 5,
-                            ),
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            itemCount: controllerOrderModel.orderAttachmentFullUrl!.length,
-                            itemBuilder: (BuildContext context, index) {
-                              return Padding(
-                                padding: const EdgeInsets.only(right: 8),
-                                child: InkWell(
-                                  onTap: () => openDialog(context, controllerOrderModel.orderAttachmentFullUrl![index]),
-                                  child: Center(child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-                                    child: CustomImageWidget(
-                                      image: controllerOrderModel.orderAttachmentFullUrl![index],
-                                      width: 100, height: 100,
-                                      cacheWidth: context.cacheSize(100),
-                                    ),
-                                  )),
-                                ),
-                              );
-                            },
-                          ),
-                          const SizedBox(height: Dimensions.paddingSizeLarge),
-                        ]),
-                      ) : const SizedBox(),
-
-                  (controllerOrderModel.orderStatus == 'delivered' && controllerOrderModel.orderProofFullUrl != null
-                  && controllerOrderModel.orderProofFullUrl!.isNotEmpty) ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const SizedBox(height: Dimensions.paddingSizeSmall),
-                    Text('order_proof'.tr, style: robotoRegular),
-                    const SizedBox(height: Dimensions.paddingSizeSmall),
-
-                    GridView.builder(
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        childAspectRatio: 1.5,
-                        crossAxisCount: ResponsiveHelper.isTab(context) ? 5 : 3,
-                        mainAxisSpacing: 10,
-                        crossAxisSpacing: 5,
-                      ),
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: controllerOrderModel.orderProofFullUrl!.length,
-                      itemBuilder: (BuildContext context, index) {
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: InkWell(
-                            onTap: () => openDialog(context, controllerOrderModel.orderProofFullUrl![index]),
-                            child: Center(child: ClipRRect(
-                              borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-                              child: CustomImageWidget(
-                                image: controllerOrderModel.orderProofFullUrl![index],
-                                width: 100, height: 100,
-                                cacheWidth: context.cacheSize(100),
-                              ),
-                            )),
-                          ),
-                        );
-                      },
-                    ),
-                  ]) : const SizedBox(),
-
-
-                  Container(
-                    margin: EdgeInsets.only(top: Dimensions.paddingSizeLarge),
-                    padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).cardColor,
-                      borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-                      boxShadow: Get.isDarkMode ? null : [BoxShadow(color: Colors.grey[200]!, spreadRadius: 1, blurRadius: 5)],
-                    ),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('billing_summary'.tr, style: robotoBold.copyWith(fontSize: Dimensions.fontSizeDefault)),
-                      SizedBox(height: Dimensions.paddingSizeSmall),
-
-                      !parcel ? Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                        Text('item_price'.tr, style: robotoRegular),
-                        Row(mainAxisSize: MainAxisSize.min, children: [
-                          Text(PriceConverterHelper.convertPrice(itemsPrice), style: robotoRegular),
-                        ]),
-                      ]) : const SizedBox(),
-                      SizedBox(height: !parcel ? 10 : 0),
-
-                      Get.find<SplashController>().getModuleConfig(order.moduleType).addOn! ? Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('addons'.tr, style: robotoRegular),
-                          Text('(+) ${PriceConverterHelper.convertPrice(addOns)}', style: robotoRegular),
-                        ],
-                      ) : const SizedBox(),
-
-                      Get.find<SplashController>().getModuleConfig(order.moduleType).addOn! ? Divider(
-                        thickness: 1, color: Theme.of(context).hintColor.withValues(alpha: 0.5),
-                      ) : const SizedBox(),
-
-                      Get.find<SplashController>().getModuleConfig(order.moduleType).addOn! ? Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('subtotal'.tr, style: robotoMedium),
-                          Text(PriceConverterHelper.convertPrice(subTotal), style: robotoMedium),
-                        ],
-                      ) : const SizedBox(),
-                      SizedBox(height: Get.find<SplashController>().getModuleConfig(order.moduleType).addOn! ? 10 : 0),
-
-                      !parcel ? Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                        Text('discount'.tr, style: robotoRegular),
-                        Row(mainAxisSize: MainAxisSize.min, children: [
-                          Text('(-) ${PriceConverterHelper.convertPrice(discount)}', style: robotoRegular),
-                        ]),
-                      ]) : const SizedBox(),
-                      SizedBox(height: !parcel ? 10 : 0),
-
-                      couponDiscount > 0 ? Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                        Text('coupon_discount'.tr, style: robotoRegular),
-                        Text(
-                          '(-) ${PriceConverterHelper.convertPrice(couponDiscount)}',
-                          style: robotoRegular,
-                        ),
-                      ]) : const SizedBox(),
-                      SizedBox(height: couponDiscount > 0 ? 10 : 0),
-
-                      proDiscount > 0 ? Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                        Text('pro_discount'.tr, style: robotoRegular),
-                        Text('(-) ${PriceConverterHelper.convertPrice(proDiscount)}', style: robotoRegular),
-                      ]) : const SizedBox(),
-                      SizedBox(height: proDiscount > 0 ? 10 : 0),
-
-                      (referrerBonusAmount > 0) ? Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('referral_discount'.tr, style: robotoRegular),
-                          Text('(-) ${PriceConverterHelper.convertPrice(referrerBonusAmount)}', style: robotoRegular),
-                        ],
-                      ) : const SizedBox(),
-                      SizedBox(height: referrerBonusAmount > 0 ? 10 : 0),
-
-                      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                        Text('delivery_fee'.tr, style: robotoRegular),
-                        Text('(+) ${PriceConverterHelper.convertPrice(deliveryCharge)}', style: robotoRegular),
-                      ]),
-                      const SizedBox(height: 10),
-
-                      deliveryTypeAmount != 0 ? Column(children: [
-                        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                          Expanded(child: Text(
-                            deliveryTypeAmount > 0 ? 'express_delivery_charge'.tr : 'slightly_delay_delivery'.tr,
-                            style: robotoRegular, maxLines: 1, overflow: TextOverflow.ellipsis,
-                          )),
-                          const SizedBox(width: Dimensions.paddingSizeSmall),
-
-                          Text(
-                            '(${deliveryTypeAmount > 0 ? '+' : '-'}) ${PriceConverterHelper.convertPrice(deliveryTypeAmount.abs())}',
-                            style: robotoRegular, textDirection: TextDirection.ltr,
-                          ),
-                        ]),
-                        const SizedBox(height: 10),
-                      ]) : const SizedBox(),
-
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('delivery_man_tips'.tr, style: robotoRegular),
-                          Text('(+) ${PriceConverterHelper.convertPrice(dmTips)}', style: robotoRegular),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-
-                      (extraPackagingAmount > 0) ? Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('extra_packaging'.tr, style: robotoRegular),
-                          Text('(+) ${PriceConverterHelper.convertPrice(extraPackagingAmount)}', style: robotoRegular),
-                        ],
-                      ) : const SizedBox(),
-                      SizedBox(height: extraPackagingAmount > 0 ? 10 : 0),
-
-                      (order.additionalCharge != null && order.additionalCharge! > 0) ? Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                        Expanded(
-                          child: Text(Get.find<SplashController>().configModel!.additionalChargeName!, style: robotoRegular, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        ),
-                        SizedBox(width: Dimensions.paddingSizeSmall),
-
-                        Text('(+) ${PriceConverterHelper.convertPrice(order.additionalCharge)}', style: robotoRegular, textDirection: TextDirection.ltr),
-                      ]) : const SizedBox(),
-                      (order.additionalCharge != null && order.additionalCharge! > 0) ? const SizedBox(height: 10) : const SizedBox(),
-
-                      (tax! == 0) || taxIncluded ? const SizedBox() : Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                        Text('vat_tax'.tr, style: robotoRegular),
-                        Text('(+) ${PriceConverterHelper.convertPrice(tax)}', style: robotoRegular),
-                      ]),
-
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: Dimensions.paddingSizeSmall),
-                        child: Divider(thickness: 1, color: Theme.of(context).hintColor.withValues(alpha: 0.5)),
-                      ),
-
-                      partialPay! ? DottedBorder(
-                        options: RoundedRectDottedBorderOptions(
-                          color: Theme.of(context).primaryColor,
-                          strokeWidth: 1,
-                          strokeCap: StrokeCap.butt,
-                          dashPattern: const [8, 5],
-                          padding: const EdgeInsets.all(0),
-                          radius: const Radius.circular(Dimensions.radiusDefault),
-                        ),
-                        child: Ink(
-                          padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
-                          color: !restConfModel ? Theme.of(context).primaryColor.withValues(alpha: 0.05) : Colors.transparent,
-                          child: Column(children: [
-
-                            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                              Text('total_amount'.tr, style: robotoMedium.copyWith(
-                                fontSize: Dimensions.fontSizeLarge, color: Theme.of(context).primaryColor,
-                              )),
-                              Text(
-                                PriceConverterHelper.convertPrice(total),
-                                style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeLarge, color: Theme.of(context).primaryColor),
-                              ),
-                            ]),
-                            const SizedBox(height: 10),
-
-                            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                              Text('paid_by_wallet'.tr, style: !restConfModel ? robotoMedium : robotoRegular),
-                              Text(
-                                PriceConverterHelper.convertPrice(order.payments![0].amount),
-                                style: !restConfModel ? robotoMedium : robotoRegular,
-                              ),
-                            ]),
-                            const SizedBox(height: 10),
-
-                            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                              Text('${order.payments?[1].paymentStatus == 'paid' ? 'paid_by'.tr : 'due_amount'.tr} (${order.payments![1].paymentMethod?.tr})', style: !restConfModel ? robotoMedium : robotoRegular),
-                              Text(
-                                PriceConverterHelper.convertPrice(order.payments![1].amount),
-                                style: !restConfModel ? robotoMedium : robotoRegular,
-                              ),
-                            ]),
-                          ]),
-                        ),
-                      ) : const SizedBox(),
-                      SizedBox(height: partialPay ? 20 : 0),
-
-                      !partialPay ? Row(children: [
-                        Text('total_amount'.tr, style: robotoMedium.copyWith(
-                          fontSize: Dimensions.fontSizeLarge, color: Theme.of(context).primaryColor,
-                        )),
-
-                        taxIncluded ? Text(' ${'vat_tax_inc'.tr}', style: robotoMedium.copyWith(
-                          fontSize: Dimensions.fontSizeExtraSmall, color: Theme.of(context).primaryColor,
-                        )) : const SizedBox(),
-
-                        const Expanded(child: SizedBox()),
-
-                        Text(
-                          PriceConverterHelper.convertPrice(total),
-                          style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeLarge, color: Theme.of(context).primaryColor),
-                        ),
-                      ]) : const SizedBox(),
+                  ) else Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(color: t.tileBg, borderRadius: BorderRadius.circular(14), border: Border.all(color: t.tileBorder)),
+                    child: Row(children: [
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('total_amount'.tr, maxLines: 2, overflow: TextOverflow.ellipsis, style: robotoBold.copyWith(fontSize: 15.5, color: t.brandDark)),
+                        if(taxIncluded) Text('vat_tax_inc'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: robotoMedium.copyWith(fontSize: 12, color: t.brandDark)),
+                      ])),
+                      const SizedBox(width: 10),
+                      Flexible(child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(PriceConverterHelper.convertPrice(total), maxLines: 1, textDirection: TextDirection.ltr, style: robotoBold.copyWith(fontSize: 24, height: 1.1, color: t.brandDark)),
+                      )),
                     ]),
                   ),
 
                 ]),
+              ),
+            ];
+
+            /// the status header, the arrival window and the page's cards, with an even gap between them
+            final List<Widget> body = [
+              OrderStatusHeader(
+                label: parcel ? 'delivery_id'.tr : 'order_id'.tr,
+                number: '#${controllerOrderModel.id}',
+                status: controllerOrderModel.orderStatus,
+                lines: [
+                  if(returnedParcel) (
+                    icon: Icons.assignment_return_outlined, label: 'return_date_and_time'.tr,
+                    value: order.parcelCancellation?.returnDate != null ? DateConverterHelper.dateTimeStringToDateTime(order.parcelCancellation!.returnDate!) : 'not_set_yet'.tr,
+                  ),
+                  if(controllerOrderModel.scheduleAt != null && controllerOrderModel.scheduleAt!.isNotEmpty) (
+                    icon: Icons.event_rounded, label: (controllerOrderModel.scheduled ?? false) ? 'schedule'.tr : 'order_date'.tr,
+                    value: DateConverterHelper.dateTimeStringToDateTime(controllerOrderModel.scheduleAt!),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+
+              EstimatedDeliveryWidget(order: controllerOrderModel, detailsEta: orderController.orderDetailsEta),
+
+              for(int i = 0; i < sections.length; i++) ...[
+                if(i > 0) const SizedBox(height: 12),
+                sections[i],
+              ],
+            ];
+
+            return Column(children: [
+
+              Expanded(child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                physics: const ClampingScrollPhysics(),
+                child: Center(child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 600),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body),
+                )),
               )),
 
               parcel ? ParcelBottomView(
@@ -834,10 +498,119 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> with WidgetsBin
                 orderId: widget.orderId!, showDeliveryConfirmImage: showDeliveryConfirmImage, total: total,
               ),
 
-            ]) : const Center(child: CircularProgressIndicator());
+            ]);
           }),
         ),
       ),
+    );
+  }
+
+  /// A cancelled parcel: the return fee to collect, who cancelled, the reasons and the comment.
+  Widget _cancellationCard(OrderModel order, ProfileTokens t) {
+    final ParcelCancellation cancellation = order.parcelCancellation!;
+    final bool hasReturnFee = cancellation.returnFee != null && cancellation.returnFee! > 0;
+    final bool hasReasons = cancellation.reason != null && cancellation.reason!.isNotEmpty;
+    final Color softText = t.textSecondary;
+
+    Widget heading(String text) => Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(text, style: robotoBold.copyWith(fontSize: 13.5, color: t.text)),
+    );
+
+    return OrderSectionCard(
+      icon: Icons.cancel_outlined, title: OrderUi.statusText(AppConstants.canceled),
+      tone: OrderStatusStyle.of(order.orderStatus, dark: t.dark),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+
+        if(hasReturnFee) ...[
+          OrderSoftBox(child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            Expanded(child: Text(
+              order.orderStatus == AppConstants.returned ? 'collected_return_fee_from_customer'.tr : 'collect_return_fee_from_customer'.tr,
+              style: robotoRegular.copyWith(fontSize: 13.5, height: 1.3, color: softText),
+            )),
+            const SizedBox(width: 10),
+            Flexible(child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(PriceConverterHelper.convertPrice(cancellation.returnFee), maxLines: 1, textDirection: TextDirection.ltr, style: robotoBold.copyWith(fontSize: 15, color: t.text)),
+            )),
+          ])),
+          const SizedBox(height: 10),
+        ],
+
+        OrderSoftBox(
+          color: t.danger.withValues(alpha: t.dark ? 0.16 : 0.08),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            Text('canceled_by'.tr, style: robotoMedium.copyWith(fontSize: 13.5, color: t.danger)),
+            const SizedBox(width: 10),
+            Expanded(child: Text(
+              cancellation.cancelBy?.toTitleCase() ?? '', textAlign: TextAlign.end, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: robotoBold.copyWith(fontSize: 13.5, color: t.text),
+            )),
+          ]),
+        ),
+
+        if(hasReasons) ...[
+          const SizedBox(height: 14),
+          heading('cancellation_reason'.tr),
+          OrderSoftBox(child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: List.generate(cancellation.reason!.length, (index) {
+              return Padding(
+                padding: EdgeInsets.only(top: index == 0 ? 0 : 6),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 7),
+                    child: Container(height: 5, width: 5, decoration: BoxDecoration(color: softText, shape: BoxShape.circle)),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(cancellation.reason![index], style: robotoRegular.copyWith(fontSize: 13.5, height: 1.4, color: softText))),
+                ]),
+              );
+            }),
+          )),
+        ],
+
+        if(cancellation.note != null) ...[
+          const SizedBox(height: 14),
+          heading('comments'.tr),
+          OrderSoftBox(child: Text(cancellation.note ?? '', style: robotoRegular.copyWith(fontSize: 13.5, height: 1.4, color: softText))),
+        ],
+
+      ]),
+    );
+  }
+
+  /// Pictures (the prescription, the delivery proof) as a grid of rounded thumbnails; a tap opens one full size.
+  Widget _pictureGrid(BuildContext context, List<String> urls) {
+    final ProfileTokens t = ProfileTokens.of(context);
+
+    return GridView.builder(
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        childAspectRatio: 1.25,
+        crossAxisCount: ResponsiveHelper.isTab(context) ? 5 : 3,
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+      ),
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: urls.length,
+      itemBuilder: (BuildContext context, index) {
+        return InkWell(
+          onTap: () => openDialog(context, urls[index]),
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: t.cardBorder)),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(11),
+              child: CustomImageWidget(
+                image: urls[index],
+                width: double.infinity, height: double.infinity,
+                cacheWidth: context.cacheSize(200),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -856,12 +629,15 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> with WidgetsBin
   void openDialog(BuildContext context, String imageUrl) => showDialog(
     context: context,
     builder: (BuildContext context) {
+      final ProfileTokens t = ProfileTokens.of(context);
+
       return Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Dimensions.radiusLarge)),
+        backgroundColor: t.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         child: Stack(children: [
 
           ClipRRect(
-            borderRadius: BorderRadius.circular(Dimensions.radiusLarge),
+            borderRadius: BorderRadius.circular(24),
             child: PhotoView(
               tightMode: true,
               imageProvider: NetworkImage(imageUrl),
@@ -869,10 +645,14 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> with WidgetsBin
             ),
           ),
 
-          Positioned(top: 0, right: 0, child: IconButton(
-            splashRadius: 5,
-            onPressed: () => Get.back(),
-            icon: const Icon(Icons.cancel, color: Colors.red),
+          /// a round close button that shows on any picture
+          Positioned(top: 8, right: 8, child: Material(
+            color: Colors.black.withValues(alpha: 0.55), shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => Get.back(),
+              child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.close_rounded, size: 20, color: Colors.white)),
+            ),
           )),
 
         ]),

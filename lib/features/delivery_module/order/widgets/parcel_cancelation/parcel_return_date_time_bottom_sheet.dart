@@ -2,13 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_button_widget.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_snackbar_widget.dart';
+import 'package:sixam_mart_delivery/common/widgets/flow_widgets.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/controllers/order_controller.dart';
+import 'package:sixam_mart_delivery/features/delivery_module/order/widgets/bottom_view/order_sheet_widgets.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/widgets/parcel_cancelation/time_picker_widget.dart';
 import 'package:sixam_mart_delivery/features/splash/controllers/splash_controller.dart';
 import 'package:sixam_mart_delivery/helper/price_converter_helper.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
 import 'package:sixam_mart_delivery/util/styles.dart';
 
+/// "Set the return date and estimated time" sheet: the explanation, the penalty in a soft amber note, a card to pick the day
+/// (chips that scroll sideways), a card to pick the time (hour wheel, minute wheel, AM / PM) and Cancel / Okay at the bottom.
 class ParcelReturnDateTimeBottomSheet extends StatefulWidget {
   final int orderId;
   final String canceledDateTime;
@@ -38,30 +42,16 @@ class _ParcelReturnDateTimeBottomSheetState extends State<ParcelReturnDateTimeBo
         returnController.initializeDates(widget.canceledDateTime, returnDays);
       });
 
-      return Container(
-        width: context.width,
-        padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
-        decoration: BoxDecoration(
-          color: Get.isDarkMode ? Theme.of(context).scaffoldBackgroundColor : Theme.of(context).cardColor,
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(Dimensions.radiusExtraLarge),
-            topRight: Radius.circular(Dimensions.radiusExtraLarge),
-          ),
-        ),
-        child: Stack(children: [
-          Padding(
-            padding: const EdgeInsets.only(left: Dimensions.paddingSizeSmall, right: Dimensions.paddingSizeSmall),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const _TopHandle(),
-              const _Header(),
-              const _DateSelection(),
-              const SizedBox(height: Dimensions.paddingSizeLarge),
-              const _TimeSelection(),
-              const SizedBox(height: 40),
-              _ActionButtons(orderId: widget.orderId),
-            ]),
-          ),
-          const _CloseButton(),
+      return OrderSheetFrame(
+        title: 'set_return_date_and_estimated_time'.tr,
+        onClose: () => Get.back(),
+        footer: _ActionButtons(orderId: widget.orderId),
+        body: const Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _Header(),
+          SizedBox(height: 16),
+          _DateSelection(),
+          SizedBox(height: 14),
+          _TimeSelection(),
         ]),
       );
     });
@@ -74,59 +64,44 @@ class _ParcelReturnDateTimeBottomSheetState extends State<ParcelReturnDateTimeBo
   }
 }
 
-class _TopHandle extends StatelessWidget {
-  const _TopHandle();
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(children: [
-      Center(
-        child: Container(
-          height: 5, width: 40,
-          decoration: BoxDecoration(
-            color: Theme.of(context).disabledColor.withValues(alpha: 0.5),
-            borderRadius: BorderRadius.circular(Dimensions.radiusDefault),
-          ),
-        ),
-      ),
-      const SizedBox(height: Dimensions.paddingSizeLarge),
-    ]);
-  }
-}
-
+/// The explanation and the late-return penalty.
 class _Header extends StatelessWidget {
   const _Header();
 
   @override
   Widget build(BuildContext context) {
-    return Column(children: [
-      Text(
-        'set_return_date_and_estimated_time'.tr,
-        style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeLarge),
-        textAlign: TextAlign.center,
-      ),
-      const SizedBox(height: Dimensions.paddingSizeSmall),
+    final ProfileTokens t = ProfileTokens.of(context);
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(
         'please_select_a_suitable_return_date_and_estimated_delivery_time_for_your_parcel'.tr,
-        style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeSmall),
-        textAlign: TextAlign.center,
+        style: robotoRegular.copyWith(fontSize: 14, height: 1.4, color: t.textMuted),
       ),
-      const SizedBox(height: Dimensions.paddingSizeLarge),
+      const SizedBox(height: 14),
 
-      Text(
-        'return_fine_description'.tr,
-        style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeSmall, color: Theme.of(context).hintColor),
-        textAlign: TextAlign.center,
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(color: t.badgeWarnBg, borderRadius: BorderRadius.circular(14)),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Icon(Icons.info_outline_rounded, size: 20, color: t.badgeWarnText),
+          const SizedBox(width: 10),
+          Expanded(child: Text(
+            'return_fine_description'.tr, maxLines: 4, overflow: TextOverflow.ellipsis,
+            style: robotoRegular.copyWith(fontSize: 13, height: 1.35, color: t.badgeWarnText),
+          )),
+          const SizedBox(width: 10),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 110),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                PriceConverterHelper.convertPrice(Get.find<OrderController>().orderModel?.parcelCancellation?.dmPenaltyFee ?? 0), maxLines: 1,
+                style: robotoBold.copyWith(fontSize: 16, color: t.badgeWarnText),
+              ),
+            ),
+          ),
+        ]),
       ),
-      const SizedBox(height: Dimensions.paddingSizeSmall),
-
-      Text(
-        PriceConverterHelper.convertPrice(Get.find<OrderController>().orderModel?.parcelCancellation?.dmPenaltyFee ?? 0),
-        style: robotoBold.copyWith(fontSize: Dimensions.fontSizeLarge),
-        textAlign: TextAlign.center,
-      ),
-
-      const SizedBox(height: Dimensions.paddingSizeLarge),
     ]);
   }
 }
@@ -136,22 +111,20 @@ class _DateSelection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
+
     return GetBuilder<OrderController>(builder: (controller) {
-      return Container(
-        width: context.width,
-        padding: const EdgeInsets.all(Dimensions.paddingSizeDefault),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-          border: Border.all(color: Theme.of(context).disabledColor.withValues(alpha: 0.3)),
-        ),
+      return FlowCard(
+        padding: const EdgeInsets.all(14), shadow: false,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('date'.tr, style: robotoMedium),
-          const SizedBox(height: Dimensions.paddingSizeSmall),
+          Text('date'.tr, style: robotoBold.copyWith(fontSize: 14.5, color: t.text)),
+          const SizedBox(height: 10),
 
           SizedBox(
-            height: 40,
-            child: controller.availableDates.isEmpty ? const Center(child: CircularProgressIndicator()) : ListView.builder(
+            height: 42,
+            child: controller.availableDates.isEmpty ? Center(child: SizedBox(
+              height: 24, width: 24, child: CircularProgressIndicator(strokeWidth: 2.6, color: t.brand),
+            )) : ListView.builder(
               scrollDirection: Axis.horizontal,
               itemCount: controller.availableDates.length,
               itemBuilder: (context, index) {
@@ -162,23 +135,16 @@ class _DateSelection extends StatelessWidget {
                   onTap: () => controller.selectDate(date),
                   child: Container(
                     alignment: Alignment.center,
-                    margin: EdgeInsets.only(right: index == controller.availableDates.length - 1 ? 0 : Dimensions.paddingSizeSmall),
-                    padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeExtraLarge, vertical: Dimensions.paddingSizeSmall),
+                    margin: EdgeInsetsDirectional.only(end: index == controller.availableDates.length - 1 ? 0 : 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: BoxDecoration(
-                      color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).disabledColor.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(Dimensions.radiusMedium),
+                      color: isSelected ? t.brand : t.neutralTileBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: isSelected ? t.brand : t.neutralTileBorder.withValues(alpha: 0.6)),
                     ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          controller.formatDate(date),
-                          style: robotoRegular.copyWith(
-                            color: isSelected ? Colors.white : null,
-                            fontSize: Dimensions.fontSizeSmall,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      controller.formatDate(date), maxLines: 1,
+                      style: (isSelected ? robotoBold : robotoMedium).copyWith(fontSize: 13, color: isSelected ? Colors.white : t.text),
                     ),
                   ),
                 );
@@ -196,102 +162,81 @@ class _TimeSelection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
+
     return GetBuilder<OrderController>(builder: (controller) {
-      return Container(
-        width: context.width,
-        padding: const EdgeInsets.all(Dimensions.paddingSizeDefault),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-          border: Border.all(color: Theme.of(context).disabledColor.withValues(alpha: 0.3)),
-        ),
+      return FlowCard(
+        padding: const EdgeInsets.all(14), shadow: false,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('estimated_delivery_time'.tr, style: robotoMedium),
-          const SizedBox(height: Dimensions.paddingSizeSmall),
+          Text('estimated_delivery_time'.tr, style: robotoBold.copyWith(fontSize: 14.5, color: t.text)),
+          const SizedBox(height: 10),
 
           Row(children: [
             // Hour picker
-            TimePickerWidget(
+            Expanded(child: TimePickerWidget(
               times: List.generate(12, (index) => (index + 1).toString()),
               onChanged: (int index) {
                 controller.selectHour(index + 1);
               },
               initialPosition: controller.selectedHour - 1,
-            ),
+            )),
 
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeSmall),
-              child: Text(':', style: robotoBold),
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Text(':', style: robotoBold.copyWith(fontSize: 20, color: t.text)),
             ),
 
             // Minute picker
-            TimePickerWidget(
+            Expanded(child: TimePickerWidget(
               times: List.generate(60, (index) => index.toString().padLeft(2, '0')),
               onChanged: (int index) {
                 controller.selectMinute(index);
               },
               initialPosition: controller.selectedMinute,
-            ),
+            )),
 
-            const SizedBox(width: Dimensions.paddingSizeDefault),
+            const SizedBox(width: 10),
 
             // AM/PM selector
-            Expanded(
-              child: Container(
-                height: 70,
-                padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeDefault, vertical: Dimensions.paddingSizeExtraSmall),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).disabledColor.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(Dimensions.radiusMedium),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () => controller.selectPeriod('AM'),
-                        child: Container(
-                          height: 32,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: controller.selectedPeriod == 'AM' ? Theme.of(context).primaryColor : Colors.transparent,
-                            borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-                          ),
-                          child: Text(
-                            'AM',
-                            style: robotoRegular.copyWith(color: controller.selectedPeriod == 'AM' ? Colors.white : null),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: Dimensions.paddingSizeExtraSmall),
-
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () => controller.selectPeriod('PM'),
-                        child: Container(
-                          height: 32,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: controller.selectedPeriod == 'PM' ? Theme.of(context).primaryColor : Colors.transparent,
-                            borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-                          ),
-                          child: Text(
-                            'PM',
-                            style: robotoRegular.copyWith(color: controller.selectedPeriod == 'PM' ? Colors.white : null),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+            Expanded(child: Container(
+              height: 84,
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: t.neutralTileBg, borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: t.neutralTileBorder.withValues(alpha: 0.6)),
               ),
-            ),
+              child: Column(children: [
+                Expanded(child: _PeriodChip(label: 'AM', selected: controller.selectedPeriod == 'AM', onTap: () => controller.selectPeriod('AM'))),
+                const SizedBox(height: 4),
+                Expanded(child: _PeriodChip(label: 'PM', selected: controller.selectedPeriod == 'PM', onTap: () => controller.selectPeriod('PM'))),
+              ]),
+            )),
           ]),
         ]),
       );
     });
+  }
+}
+
+/// One half of the AM / PM switch: solid green when chosen.
+class _PeriodChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _PeriodChip({required this.label, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
+
+    return GestureDetector(
+      onTap: onTap, behavior: HitTestBehavior.opaque,
+      child: Container(
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: selected ? t.brand : Colors.transparent, borderRadius: BorderRadius.circular(10)),
+        child: Text(label, maxLines: 1, style: (selected ? robotoBold : robotoMedium).copyWith(fontSize: 14, color: selected ? Colors.white : t.textSecondary)),
+      ),
+    );
   }
 }
 
@@ -304,16 +249,14 @@ class _ActionButtons extends StatelessWidget {
     return GetBuilder<OrderController>(builder: (controller) {
       return Row(children: [
         Expanded(
-          child: CustomButtonWidget(
-            buttonText: 'cancel'.tr,
-            backgroundColor: Theme.of(context).disabledColor.withValues(alpha: 0.3),
-            fontColor: Theme.of(context).textTheme.bodyLarge!.color,
-            onPressed: () {
+          child: OrderSoftButton(
+            label: 'cancel'.tr, danger: false,
+            onTap: () {
               Get.back();
             },
           ),
         ),
-        const SizedBox(width: Dimensions.paddingSizeSmall),
+        const SizedBox(width: 10),
 
         Expanded(
           child: CustomButtonWidget(
@@ -340,24 +283,5 @@ class _ActionButtons extends StatelessWidget {
         ),
       ]);
     });
-  }
-}
-
-class _CloseButton extends StatelessWidget {
-  const _CloseButton();
-
-  @override
-  Widget build(BuildContext context) {
-    return Positioned(
-      top: 0, right: 0,
-      child: InkWell(
-        onTap: () => Get.back(),
-        child: Icon(
-          Icons.clear,
-          color: Theme.of(context).disabledColor,
-          size: 20,
-        ),
-      ),
-    );
   }
 }

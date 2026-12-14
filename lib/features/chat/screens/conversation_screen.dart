@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:sixam_mart_delivery/features/chat/controllers/chat_controller.dart';
@@ -11,10 +10,10 @@ import 'package:sixam_mart_delivery/util/dimensions.dart';
 import 'package:sixam_mart_delivery/util/enums.dart';
 import 'package:sixam_mart_delivery/util/styles.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_app_bar_widget.dart';
-import 'package:sixam_mart_delivery/common/widgets/custom_image_widget.dart';
-import 'package:sixam_mart_delivery/common/widgets/custom_ink_well_widget.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_snackbar_widget.dart';
 import 'package:sixam_mart_delivery/common/widgets/paginated_sliver_list_view_widget.dart';
+import 'package:sixam_mart_delivery/features/chat/widgets/conversation_tile_widget.dart';
 import 'package:sixam_mart_delivery/features/chat/widgets/search_field_widget.dart';
 
 import '../../auth/controllers/auth_controller.dart';
@@ -29,6 +28,9 @@ class ConversationScreen extends StatefulWidget {
 }
 
 class _ConversationScreenState extends State<ConversationScreen> with TickerProviderStateMixin{
+  /// Widest the list gets (centred on tablets and the web build).
+  static const double _maxContentWidth = 760;
+
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
   late TabController _tabController;
@@ -81,6 +83,8 @@ class _ConversationScreenState extends State<ConversationScreen> with TickerProv
 
   @override
   Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
+
     return GetBuilder<ChatController>(builder: (chatController) {
       ConversationsModel? conversation0;
       if(chatController.searchConversationModel != null) {
@@ -91,217 +95,178 @@ class _ConversationScreenState extends State<ConversationScreen> with TickerProv
       }
 
       return Scaffold(
-        //backgroundColor: Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.5),
+        backgroundColor: t.page,
         appBar: CustomAppBarWidget(title: 'conversation'.tr),
-        body: Column(children: [
-          // Search bar
-          Center(child: Container(
-            width: Dimensions.webMaxWidth,
-            padding: const EdgeInsets.all(Dimensions.paddingSizeDefault),
-            child: SearchFieldWidget(
-              controller: _searchController,
-              hint: 'search'.tr,
-              suffixIcon: chatController.searchConversationModel != null ? Icons.close : CupertinoIcons.search,
-              onSubmit: (String text) {
-                if(_searchController.text.trim().isNotEmpty) {
-                  chatController.searchConversation(_searchController.text.trim(), type: chatController.type);
-                } else {
-                  showCustomSnackBar('write_somethings'.tr);
-                }
-              },
-              iconPressed: () {
-                if(chatController.searchConversationModel != null) {
-                  _searchController.text = '';
-                  chatController.removeSearchMode();
-                  chatController.getConversationList(1, type: chatController.type);
-                } else {
+        body: Center(child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _maxContentWidth),
+          child: Column(children: [
+
+            // Search bar
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+              child: SearchFieldWidget(
+                controller: _searchController,
+                hint: 'search'.tr,
+                suffixIcon: chatController.searchConversationModel != null ? Icons.close : Icons.search,
+                onSubmit: (String text) {
                   if(_searchController.text.trim().isNotEmpty) {
                     chatController.searchConversation(_searchController.text.trim(), type: chatController.type);
                   } else {
                     showCustomSnackBar('write_somethings'.tr);
                   }
-                }
-              },
-            ),
-          )),
-
-          // Conversation List
-          Expanded(child: RefreshIndicator(
-            onRefresh: () async {
-              await chatController.getConversationList(1, type: chatController.type);
-            },
-            child: CustomScrollView(controller: _scrollController, slivers: [
-              // Sticky Tab bar
-              if(!isRideActive) SliverPersistentHeader(
-                pinned: true,
-                delegate: SliverDelegate(height: 60, child: Container(
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeDefault),
-                  decoration: BoxDecoration(color: Theme.of(context).cardColor),
-                  child: TabBar(
-                    controller: _tabController,
-                    isScrollable: false,
-                    dividerColor: Colors.transparent,
-                    labelPadding: EdgeInsets.zero,
-                    indicatorColor: Theme.of(context).primaryColor,
-                    labelColor: Theme.of(context).textTheme.bodyLarge!.color,
-                    unselectedLabelColor: Theme.of(context).disabledColor,
-                    indicatorSize: TabBarIndicatorSize.tab,
-                    overlayColor: WidgetStateProperty.all(Colors.transparent),
-                    labelStyle: robotoBold.copyWith(fontSize: Dimensions.fontSizeDefault),
-                    unselectedLabelStyle: robotoRegular.copyWith(fontSize: Dimensions.fontSizeDefault),
-                    tabs: [
-                      Tab(text: 'customer'.tr),
-                      Tab(text: 'store'.tr),
-                    ],
-                    onTap: (int index){
-                      if(index == 0){
-                        chatController.setType('customer');
-                        chatController.setTabSelect();
-                      } else {
-                        chatController.setType('vendor');
-                        chatController.setTabSelect();
-                      }
-                      if(chatController.searchConversationModel == null) {
-                        chatController.getConversationList(1, type: chatController.type);
-                      } else {
-                        chatController.searchConversation(_searchController.text.trim(), type: chatController.type);
-                      }
-                    },
-                  ),
-                )),
+                },
+                iconPressed: () {
+                  if(chatController.searchConversationModel != null) {
+                    _searchController.text = '';
+                    chatController.removeSearchMode();
+                    chatController.getConversationList(1, type: chatController.type);
+                  } else {
+                    if(_searchController.text.trim().isNotEmpty) {
+                      chatController.searchConversation(_searchController.text.trim(), type: chatController.type);
+                    } else {
+                      showCustomSnackBar('write_somethings'.tr);
+                    }
+                  }
+                },
               ),
+            ),
 
-              // Conversation List
-              (conversation0 != null && conversation0.conversations != null) ?
-                conversation0.conversations!.isNotEmpty ?
-                conversationList(chatController, conversation0)
-                : SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.only(top: 100), child: Center(child:
-                    Column(children: [
-                      Icon(Icons.chat_bubble_outline, size: 70, color: Theme.of(context).disabledColor.withValues(alpha: 0.5)),
-                      const SizedBox(height: Dimensions.paddingSizeSmall),
-                      Text('no_conversation_found'.tr, style: robotoMedium.copyWith(color: Theme.of(context).disabledColor))
-                    ]),
-                )))
-              : const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.only(top: 100), child: Center(child: CircularProgressIndicator()))),
-            ])
-          ))
-        ])
+            // Conversation List
+            Expanded(child: RefreshIndicator(
+              onRefresh: () async {
+                await chatController.getConversationList(1, type: chatController.type);
+              },
+              child: CustomScrollView(
+                controller: _scrollController,
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+
+                  // Sticky switch: Customer | Store
+                  if(!isRideActive) SliverPersistentHeader(
+                    pinned: true,
+                    delegate: SliverDelegate(height: 66, child: Container(
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+                      color: t.page,
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(color: t.segmentTrack, borderRadius: BorderRadius.circular(14)),
+                        child: TabBar(
+                          controller: _tabController,
+                          isScrollable: false,
+                          dividerColor: Colors.transparent,
+                          labelPadding: EdgeInsets.zero,
+                          indicatorSize: TabBarIndicatorSize.tab,
+                          indicator: BoxDecoration(color: t.brand, borderRadius: BorderRadius.circular(11), boxShadow: t.segmentChipShadow),
+                          splashBorderRadius: BorderRadius.circular(11),
+                          overlayColor: WidgetStateProperty.all(Colors.transparent),
+                          labelColor: Colors.white,
+                          unselectedLabelColor: t.textSecondary,
+                          labelStyle: robotoBold.copyWith(fontSize: Dimensions.fontSizeDefault),
+                          unselectedLabelStyle: robotoMedium.copyWith(fontSize: Dimensions.fontSizeDefault),
+                          tabs: [
+                            Tab(height: 38, child: Text('customer'.tr, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                            Tab(height: 38, child: Text('store'.tr, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                          ],
+                          onTap: (int index){
+                            if(index == 0){
+                              chatController.setType('customer');
+                              chatController.setTabSelect();
+                            } else {
+                              chatController.setType('vendor');
+                              chatController.setTabSelect();
+                            }
+                            if(chatController.searchConversationModel == null) {
+                              chatController.getConversationList(1, type: chatController.type);
+                            } else {
+                              chatController.searchConversation(_searchController.text.trim(), type: chatController.type);
+                            }
+                          },
+                        ),
+                      ),
+                    )),
+                  ),
+
+                  // Conversation List
+                  (conversation0 != null && conversation0.conversations != null) ?
+                    conversation0.conversations!.isNotEmpty ?
+                    conversationList(chatController, conversation0)
+                    : SliverFillRemaining(hasScrollBody: false, child: Center(child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          Container(
+                            height: 84, width: 84,
+                            decoration: BoxDecoration(color: t.tileBg, shape: BoxShape.circle, border: Border.all(color: t.tileBorder, width: 1.5)),
+                            child: Icon(Icons.chat_bubble_outline_rounded, size: 38, color: t.brandDark),
+                          ),
+                          const SizedBox(height: 18),
+                          Text('no_conversation_found'.tr, textAlign: TextAlign.center, style: robotoBold.copyWith(fontSize: 17, color: t.text)),
+                        ]),
+                      )))
+                  : const SliverFillRemaining(hasScrollBody: false, child: Center(child: CircularProgressIndicator())),
+
+                ],
+              ),
+            )),
+
+          ]),
+        )),
       );
     });
   }
 
 
   Widget conversationList(ChatController chatController, ConversationsModel? conversation0) {
-    return SliverConstrainedCrossAxis(
-      maxExtent: Dimensions.webMaxWidth,
-      sliver: SliverPadding(
-        padding: const EdgeInsets.all(Dimensions.paddingSizeDefault),
-        sliver: PaginatedSliverListViewWidget(
-          scrollController: _scrollController,
-          onPaginate: (int? offset) => chatController.getConversationList(offset!),
-          totalSize: conversation0?.totalSize,
-          offset: conversation0?.offset,
-          enabledPagination: chatController.searchConversationModel == null,
-          itemCount: conversation0?.conversations?.length ?? 0,
-          itemBuilder: (context, index) {
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      sliver: PaginatedSliverListViewWidget(
+        scrollController: _scrollController,
+        onPaginate: (int? offset) => chatController.getConversationList(offset!),
+        totalSize: conversation0?.totalSize,
+        offset: conversation0?.offset,
+        enabledPagination: chatController.searchConversationModel == null,
+        itemCount: conversation0?.conversations?.length ?? 0,
+        itemBuilder: (context, index) {
 
-            Conversation conversation = conversation0!.conversations![index];
+          Conversation conversation = conversation0!.conversations![index];
 
-            User? user;
-            String? type;
-            if(conversation.senderType == AppConstants.deliveryMan) {
-              user = conversation.receiver;
-              type = conversation.receiverType;
-            } else {
-              user = conversation.sender;
-              type = conversation.senderType;
-            }
+          User? user;
+          String? type;
+          if(conversation.senderType == AppConstants.deliveryMan) {
+            user = conversation.receiver;
+            type = conversation.receiverType;
+          } else {
+            user = conversation.sender;
+            type = conversation.senderType;
+          }
 
-            bool unSeen = conversation.lastMessage?.isSeen == 0 && conversation.unreadMessageCount! > 0 && conversation.lastMessage!.senderId != user?.id;
+          bool unSeen = conversation.lastMessage?.isSeen == 0 && conversation.unreadMessageCount! > 0 && conversation.lastMessage!.senderId != user?.id;
+          bool showCount = conversation.unreadMessageCount! > 0 && conversation.lastMessage!.senderId == user?.id;
 
-            return Container(
-              margin: const EdgeInsets.only(bottom: Dimensions.paddingSizeSmall),
-              decoration: BoxDecoration(
-                color: unSeen ? Theme.of(context).disabledColor.withValues(alpha: 0.04) : Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(Dimensions.radiusMedium),
-                boxShadow: [BoxShadow(color: unSeen ? Theme.of(context).hintColor.withValues(alpha: 0.01) : Theme.of(context).disabledColor.withValues(alpha: 0.1), blurRadius: 5, spreadRadius: 0)],
-              ),
-              child: CustomInkWellWidget(
-                onTap: () {
-                  if(user != null) {
-                    Get.toNamed(RouteHelper.getChatRoute(
-                      notificationBody: NotificationBodyModel(
-                        type: conversation.senderType,
-                        notificationType: NotificationType.message,
-                        customerId: type == AppConstants.customer ? user.userId : null,
-                        vendorId: type == AppConstants.vendor ? user.vendorId : null,
-                      ),
-                      conversationId: conversation.id,
-                    ))!.then((value) => Get.find<ChatController>().getConversationList(1, type: chatController.type));
-                  } else {
-                    showCustomSnackBar('${'sorry_cannot_view_this_conversation'.tr} ${type!.tr} ${'may_have_been_removed_from'.tr} ${AppConstants.appName}');
-                  }
-                },
-                highlightColor: Theme.of(context).colorScheme.surface.withValues(alpha: 0.1),
-                radius: Dimensions.radiusMedium,
-                child: Padding(
-                  padding: const EdgeInsets.all(Dimensions.paddingSizeLarge),
-                  child: Row(children: [
-
-                    ClipOval(child: CustomImageWidget(
-                      height: 50, width: 50,
-                      image: '${user != null ? user.imageFullUrl : ''}',
-                    )),
-                    const SizedBox(width: Dimensions.paddingSizeSmall),
-
-                    Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.start, crossAxisAlignment: CrossAxisAlignment.start, children: [
-
-                      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                        user != null ? Text(
-                          '${user.fName} ${user.lName}',
-                          style: robotoMedium,
-                        ) : Text('${type!.tr} ${'deleted'.tr}', style: robotoMedium),
-
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: Text(
-                            DateConverterHelper.beforeTimeFormat(conversation.lastMessageTime!),
-                            style: robotoRegular.copyWith(color: Theme.of(context).hintColor, fontSize: Dimensions.fontSizeExtraSmall),
-                          ),
-                        ),
-                      ]),
-                      const SizedBox(height: Dimensions.paddingSizeExtraSmall),
-
-                      Row(children: [
-                        user != null ? Expanded(
-                          child: Text(
-                            conversation.lastMessage!.message ?? 'attachment_sent'.tr,
-                            style: robotoRegular.copyWith(
-                                fontSize: Dimensions.fontSizeSmall,
-                                color: (conversation.unreadMessageCount! > 0) ? Theme.of(context).textTheme.bodyLarge?.color : Theme.of(context).disabledColor
-                            ),
-                            maxLines: 1, overflow: TextOverflow.ellipsis,
-                          ),
-                        ) : const SizedBox(),
-                        const SizedBox(width: Dimensions.paddingSizeDefault),
-
-                        (conversation.unreadMessageCount! > 0 && conversation.lastMessage!.senderId == user?.id) ? Container(
-                          padding: const EdgeInsets.all(Dimensions.paddingSizeExtraSmall),
-                          decoration: BoxDecoration(color: Theme.of(context).primaryColor, shape: BoxShape.circle),
-                          child: Text(
-                            conversation.unreadMessageCount.toString(),
-                            style: robotoMedium.copyWith(color: Theme.of(context).cardColor, fontSize: Dimensions.fontSizeExtraSmall),
-                          ),
-                        ) : const SizedBox(),
-                      ]),
-                    ])),
-                  ]),
-                ),
-              ),
-            );
-          },
-        ),
+          return ConversationTile(
+            name: user != null ? '${user.fName} ${user.lName}' : '${type!.tr} ${'deleted'.tr}',
+            imageUrl: user != null ? user.imageFullUrl : '',
+            preview: user != null ? (conversation.lastMessage!.message ?? 'attachment_sent'.tr) : '',
+            timeLabel: DateConverterHelper.beforeTimeFormat(conversation.lastMessageTime!),
+            unread: unSeen || showCount,
+            unreadCount: showCount ? conversation.unreadMessageCount! : 0,
+            onTap: () {
+              if(user != null) {
+                Get.toNamed(RouteHelper.getChatRoute(
+                  notificationBody: NotificationBodyModel(
+                    type: conversation.senderType,
+                    notificationType: NotificationType.message,
+                    customerId: type == AppConstants.customer ? user.userId : null,
+                    vendorId: type == AppConstants.vendor ? user.vendorId : null,
+                  ),
+                  conversationId: conversation.id,
+                ))!.then((value) => Get.find<ChatController>().getConversationList(1, type: chatController.type));
+              } else {
+                showCustomSnackBar('${'sorry_cannot_view_this_conversation'.tr} ${type!.tr} ${'may_have_been_removed_from'.tr} ${AppConstants.appName}');
+              }
+            },
+          );
+        },
       ),
     );
   }
@@ -313,189 +278,3 @@ enum UserType {
   admin,
   vendor,
 }
-
-// class ConversationScreen extends StatefulWidget {
-//   const ConversationScreen({super.key});
-//
-//   @override
-//   State<ConversationScreen> createState() => _ConversationScreenState();
-// }
-//
-// class _ConversationScreenState extends State<ConversationScreen> {
-//   final ScrollController _scrollController = ScrollController();
-//   final TextEditingController _searchController = TextEditingController();
-//
-//   @override
-//   void initState() {
-//     super.initState();
-//
-//     Get.find<ChatController>().getConversationList(1);
-//   }
-//
-//   @override
-//   Widget build(BuildContext context) {
-//     return Scaffold(
-//       backgroundColor: Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.5),
-//       appBar: CustomAppBarWidget(title: 'conversation'.tr),
-//       body: GetBuilder<ChatController>(builder: (chatController) {
-//
-//         ConversationsModel? conversation0;
-//         if(chatController.searchConversationModel != null) {
-//           conversation0 = chatController.searchConversationModel;
-//         }else {
-//           conversation0 = chatController.conversationModel;
-//         }
-//
-//         return Padding(
-//           padding: const EdgeInsets.all(Dimensions.paddingSizeDefault),
-//           child: Column(children: [
-//
-//             (conversation0 != null && conversation0.conversations != null) ? SearchFieldWidget(
-//               controller: _searchController,
-//               hint: 'search'.tr,
-//               suffixIcon: chatController.searchConversationModel != null ? Icons.close : CupertinoIcons.search,
-//               onSubmit: (String text) {
-//                 if(_searchController.text.trim().isNotEmpty) {
-//                   chatController.searchConversation(_searchController.text.trim());
-//                 }else {
-//                   showCustomSnackBar('write_somethings'.tr);
-//                 }
-//               },
-//               iconPressed: () {
-//                 if(chatController.searchConversationModel != null) {
-//                   _searchController.text = '';
-//                   chatController.removeSearchMode();
-//                 }else {
-//                   if(_searchController.text.trim().isNotEmpty) {
-//                     chatController.searchConversation(_searchController.text.trim());
-//                   }else {
-//                     showCustomSnackBar('write_somethings'.tr);
-//                   }
-//                 }
-//               },
-//             ) : const SizedBox(),
-//
-//             SizedBox(height: (conversation0 != null && conversation0.conversations != null
-//                 && chatController.conversationModel!.conversations!.isNotEmpty) ? Dimensions.paddingSizeSmall : 0),
-//
-//             Expanded(
-//               child: (conversation0 != null && conversation0.conversations != null)
-//               ? conversation0.conversations!.isNotEmpty ? RefreshIndicator(
-//                 onRefresh: () async {
-//                   chatController.getConversationList(1);
-//                 },
-//                 child: SingleChildScrollView(
-//                   controller: _scrollController,
-//                   child: Center(child: SizedBox(width: 1170, child:  PaginatedListViewWidget(
-//                     scrollController: _scrollController,
-//                     onPaginate: (int? offset) => chatController.getConversationList(offset!),
-//                     totalSize: conversation0.totalSize,
-//                     offset: conversation0.offset,
-//                     enabledPagination: chatController.searchConversationModel == null,
-//                     productView: ListView.builder(
-//                       itemCount: conversation0.conversations!.length,
-//                       padding: EdgeInsets.zero,
-//                       physics: const NeverScrollableScrollPhysics(),
-//                       shrinkWrap: true,
-//                       itemBuilder: (context, index) {
-//
-//                         Conversation conversation = conversation0!.conversations![index];
-//
-//                         User? user;
-//                         String? type;
-//                         if(conversation.senderType == AppConstants.deliveryMan) {
-//                           user = conversation.receiver;
-//                           type = conversation.receiverType;
-//                         }else {
-//                           user = conversation.sender;
-//                           type = conversation.senderType;
-//                         }
-//
-//                         return Container(
-//                           margin: const EdgeInsets.symmetric(vertical: Dimensions.paddingSizeSmall),
-//                           padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
-//                           color: conversation.lastMessage?.isSeen == true && conversation.unreadMessageCount! == 0 ? Theme.of(context).disabledColor.withValues(alpha: 0.04) : Theme.of(context).cardColor,
-//                           child: CustomInkWellWidget(
-//                             onTap: (){
-//                               if(user != null){
-//                                 Get.toNamed(RouteHelper.getChatRoute(
-//                                   notificationBody: NotificationBodyModel(
-//                                     type: conversation.senderType, notificationType: NotificationType.message,
-//                                     customerId: type == AppConstants.customer ? user.userId : null,
-//                                     vendorId: type == AppConstants.vendor ? user.vendorId : null,
-//                                   ),
-//                                   conversationId: conversation.id,
-//                                 ))!.then((value) => Get.find<ChatController>().getConversationList(1));
-//                               }else{
-//                                 showCustomSnackBar('${'sorry_cannot_view_this_conversation'.tr} ${type!.tr} ${'may_have_been_removed_from'.tr} ${AppConstants.appName}');
-//                               }
-//                             },
-//                             highlightColor: Theme.of(context).colorScheme.surface.withValues(alpha: 0.1),
-//                             radius: Dimensions.radiusMedium,
-//                             child: Stack(children: [
-//                               Row(children: [
-//                                 ClipOval(
-//                                   child: CustomImageWidget(
-//                                     height: 55, width: 55, fit: BoxFit.cover,
-//                                     image: '${user != null ? user.imageFullUrl : ''}',
-//                                     // imageType: baseUrl,
-//                                   ),
-//                                 ),
-//                                 const SizedBox(width: Dimensions.paddingSizeSmall),
-//
-//                                 Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.start, crossAxisAlignment: CrossAxisAlignment.start, children: [
-//
-//                                   user != null ? Text('${user.fName} ${user.lName}', style: robotoMedium)
-//                                       : Text('${type!.tr} ${'deleted'.tr}', style: robotoMedium),
-//                                   const SizedBox(height: Dimensions.paddingSizeExtraSmall),
-//
-//                                   Text(
-//                                     conversation.lastMessage!.message!,
-//                                     style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeSmall, color: (conversation.unreadMessageCount! > 0) ? Theme.of(context).textTheme.bodyLarge?.color : Theme.of(context).disabledColor),
-//                                     maxLines: 1, overflow: TextOverflow.ellipsis,
-//                                   ),
-//                                 ])),
-//                               ]),
-//
-//                               Positioned(
-//                                 right: Get.find<LocalizationController>().isLtr ? 0 : null,
-//                                 left: Get.find<LocalizationController>().isLtr ? null : 0,
-//                                 top: 0,
-//                                 child: Text(
-//                                   DateConverterHelper.beforeTimeFormat(conversation.lastMessageTime!),
-//                                   // DateConverterHelper.localDateToStringAMPM(DateConverterHelper.dateTimeStringToDate(conversation.lastMessageTime!)),
-//                                   style: robotoRegular.copyWith(color: Theme.of(context).hintColor, fontSize: Dimensions.fontSizeExtraSmall),
-//                                   textAlign: TextAlign.end,
-//                                 ),
-//                               ),
-//
-//                               conversation.unreadMessageCount! > 0 ? Positioned(
-//                                 right: Get.find<LocalizationController>().isLtr ? 0 : null,
-//                                 left: Get.find<LocalizationController>().isLtr ? null : 0,
-//                                 bottom: 0,
-//                                 child: Container(
-//                                   padding: EdgeInsets.all((conversation.lastMessage!.senderId == user?.id) ? Dimensions.paddingSizeExtraSmall : 0.0),
-//                                   decoration: BoxDecoration(color: Theme.of(context).primaryColor, shape: BoxShape.circle),
-//                                   child: Text(
-//                                     conversation.lastMessage != null ? (conversation.lastMessage!.senderId == user?.id)
-//                                         ? conversation.unreadMessageCount.toString() : '' : conversation.unreadMessageCount.toString(),
-//                                     style: robotoMedium.copyWith(color: Theme.of(context).cardColor, fontSize: Dimensions.fontSizeExtraSmall),
-//                                   ),
-//                                 ),
-//                               ) : const SizedBox(),
-//
-//                             ]),
-//                           ),
-//                         );
-//                       },
-//                     ),
-//                   ))),
-//                 ),
-//               ) : Center(child: Text('no_conversation_found'.tr, style: robotoMedium)) : const Center(child: CircularProgressIndicator()),
-//             ) ,
-//           ]),
-//         );
-//       }),
-//     );
-//   }
-// }

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
 
 class CustomCard extends StatelessWidget {
   final Widget? child;
@@ -19,9 +18,9 @@ class CustomCard extends StatelessWidget {
       margin: margin, padding: padding,
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(borderRadius ?? Dimensions.radiusDefault),
-        border: isBorder ? Border.all(color: Get.isDarkMode ? const Color(0xff171515) : const Color(0xff9a9a9a), width: 0.2) : null,
-        boxShadow: [BoxShadow(color: Get.isDarkMode ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.05), blurRadius: 20, spreadRadius: 0, offset: const Offset(0, 5))],
+        borderRadius: BorderRadius.circular(borderRadius ?? 18),
+        border: isBorder ? Border.all(color: Get.isDarkMode ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFDCE4DF), width: 1) : null,
+        boxShadow: Get.isDarkMode ? null : const [BoxShadow(color: Color(0x0F14201A), blurRadius: 3, offset: Offset(0, 1))],
       ),
       child: child,
     );

@@ -1,26 +1,65 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:sixam_mart_delivery/common/widgets/custom_asset_image_widget.dart';
+import 'package:sixam_mart_delivery/common/widgets/app_dialog_widgets.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_bottom_sheet_widget.dart';
-import 'package:sixam_mart_delivery/common/widgets/custom_button_widget.dart';
 import 'package:sixam_mart_delivery/features/my_account/controllers/my_account_controller.dart';
-import 'package:sixam_mart_delivery/features/my_account/widgets/amount_card_widget.dart';
 import 'package:sixam_mart_delivery/features/my_account/widgets/empty_state_bottom_sheet.dart';
 import 'package:sixam_mart_delivery/features/my_account/widgets/payment_method_bottom_sheet_widget.dart';
 import 'package:sixam_mart_delivery/features/my_account/widgets/tab_section_widget.dart';
 import 'package:sixam_mart_delivery/features/my_account/widgets/transaction_section_widget.dart';
 import 'package:sixam_mart_delivery/features/my_account/widgets/wallet_attention_alert_widget.dart';
+import 'package:sixam_mart_delivery/features/my_account/widgets/wallet_design_widgets.dart';
 import 'package:sixam_mart_delivery/features/my_account/widgets/withdrawal_bottomsheet.dart';
 import 'package:sixam_mart_delivery/features/profile/controllers/profile_controller.dart';
 import 'package:sixam_mart_delivery/features/splash/controllers/splash_controller.dart';
-import 'package:sixam_mart_delivery/helper/price_converter_helper.dart';
 import 'package:sixam_mart_delivery/util/app_constants.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
 import 'package:sixam_mart_delivery/util/enums.dart';
-import 'package:sixam_mart_delivery/util/images.dart';
-import 'package:sixam_mart_delivery/util/styles.dart';
+
+/// The first page of My Account: the balance panel, the money at a glance and the lists (withdraw requests, payments, wallet earnings).
 class WalletOverviewWidget extends StatelessWidget {
   const WalletOverviewWidget({super.key});
+
+  /// "Adjust payments": asks first, then settles cash in hand against the balance.
+  void _showAdjustmentDialog(BuildContext context) {
+    showDialog(context: context, builder: (BuildContext context) {
+      return GetBuilder<MyAccountController>(builder: (myAccountController) {
+        return AppDialogShell(
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+
+              const AppDialogIconBubble(icon: Icons.sync_alt_rounded, tone: AppDialogTone.info),
+              const SizedBox(height: 18),
+
+              AppDialogTexts(title: 'cash_adjustment'.tr, description: 'cash_adjustment_description'.tr),
+              const SizedBox(height: 24),
+
+              !myAccountController.isLoading ? Row(children: [
+                Expanded(child: AppDialogButton(label: 'cancel'.tr, kind: AppDialogButtonKind.quiet, onTap: () => Get.back())),
+                const SizedBox(width: 12),
+                Expanded(child: AppDialogButton(label: 'ok'.tr, onTap: () => myAccountController.makeWalletAdjustment())),
+              ]) : const AppDialogBusy(),
+
+            ]),
+          ),
+        );
+      });
+    });
+  }
+
+  /// "Pay now": opens the payment methods, or says why it cannot be done yet.
+  void _onPayNow(ProfileController profileController) {
+    bool isRideActive = AppConstants.appMode == AppMode.ride;
+    final config = Get.find<SplashController>().configModel;
+    double minimumPayableAmount = isRideActive ? (config?.minAmountToPayRider ?? 0) : (config?.minAmountToPayDm ?? 0);
+
+    if(Get.find<SplashController>().configModel!.activePaymentMethodList!.isEmpty || !Get.find<SplashController>().configModel!.digitalPayment!){
+      showCustomBottomSheet(child: EmptyStateBottomSheet(noPaymentMethod: Get.find<SplashController>().configModel!.activePaymentMethodList!.isEmpty || !Get.find<SplashController>().configModel!.digitalPayment!));
+    }else if(minimumPayableAmount > profileController.profileModel!.payableBalance!){
+      showCustomBottomSheet(child: const EmptyStateBottomSheet());
+    }else{
+      showCustomBottomSheet(child: const PaymentMethodBottomSheetWidget());
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -32,247 +71,81 @@ class WalletOverviewWidget extends StatelessWidget {
           bool isAdjust = profileController.profileModel != null && profileController.profileModel!.adjustable == true;
           bool isAutomatedDisbursement =  Get.find<SplashController>().configModel?.disbursementType == 'automated';
 
-          return (profileController.profileModel != null && myAccountController.transactions != null) ? Padding(
-            padding: const EdgeInsets.all(Dimensions.paddingSizeDefault),
-            child: Column(children: [
+          if(profileController.profileModel == null || myAccountController.transactions == null) {
+            return const Center(child: CircularProgressIndicator());
+          }
 
-              Expanded(
-                child: CustomScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  slivers: [
-                    SliverToBoxAdapter(child: Column(children: [
+          final bool showAlert = (profileController.profileModel?.overFlowWarning ?? false) || (profileController.profileModel?.overFlowBlockWarning ?? false);
+          final bool adjustMode = isAdjust && !isPayable;
 
-                    isAdjust && !isPayable ? Container(
-                      width: context.width,
-                      padding: EdgeInsets.all(Dimensions.paddingSizeSmall),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(Dimensions.radiusDefault),
-                        color: Theme.of(context).disabledColor.withValues(alpha: 0.1),
+          return Column(children: [
+
+            Expanded(
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    sliver: SliverToBoxAdapter(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+
+                      /// the balance and what can be done with it
+                      WalletHeroCard(
+                        label: (adjustMode || isPayable) ? 'pay_able_balance'.tr : 'withdrawable_balance'.tr,
+                        hint: adjustMode ? null : (isPayable ? 'you_can_pay_the_amount_to_the_admin'.tr : 'you_can_send_withdraw_request_to_admin'.tr),
+                        amount: (adjustMode || isPayable) ? profileController.profileModel!.payableBalance : profileController.profileModel!.withDrawableBalance,
+                        actions: [
+                          if(adjustMode)
+                            WalletHeroButton(label: 'adjust_payments'.tr, icon: Icons.sync_alt_rounded, primary: true, onTap: () => _showAdjustmentDialog(context))
+                          else if(isPayable)
+                            WalletHeroButton(label: 'pay_now'.tr, icon: Icons.payments_rounded, primary: true, onTap: () => _onPayNow(profileController))
+                          else if(!isAutomatedDisbursement)
+                            WalletHeroButton(
+                              label: 'withdraw'.tr, icon: Icons.north_east_rounded, primary: true,
+                              onTap: () => showCustomBottomSheet(child: WithdrawBottomSheet(withdrawAmount: profileController.profileModel?.withDrawableBalance ?? 0)),
+                            ),
+                        ],
                       ),
-                      child: Row(children: [
+                      const SizedBox(height: 14),
 
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-
-                            Text('pay_able_balance'.tr, style: robotoSemiBold.copyWith(color: Theme.of(context).textTheme.bodyLarge?.color?.withValues(alpha: 0.5))),
-                            const SizedBox(height: Dimensions.paddingSizeExtraSmall),
-
-                            Text(
-                              PriceConverterHelper.convertPrice(profileController.profileModel!.payableBalance),
-                              style: robotoSemiBold,
-                            ),
-                            const SizedBox(height: Dimensions.paddingSizeLarge),
-
-                            Text('withdrawable_balance'.tr, style: robotoSemiBold.copyWith(color: Theme.of(context).textTheme.bodyLarge?.color?.withValues(alpha: 0.5))),
-                            const SizedBox(height: Dimensions.paddingSizeExtraSmall),
-
-                            Text(
-                              PriceConverterHelper.convertPrice(profileController.profileModel!.withDrawableBalance),
-                              style: robotoSemiBold,
-                            ),
-
-                          ]),
-                        ),
-                        const SizedBox(width: Dimensions.paddingSizeSmall),
-
-                        InkWell(
-                          onTap: () {
-                            showDialog(context: context, builder: (BuildContext context) {
-                              return GetBuilder<MyAccountController>(builder: (myAccountController) {
-                                return AlertDialog(
-                                  title: Center(child: Text('cash_adjustment'.tr)),
-                                  content: Text('cash_adjustment_description'.tr, textAlign: TextAlign.center),
-                                  actions: [
-                                    Padding(
-                                      padding: const EdgeInsets.all(8.0),
-                                      child: Row(children: [
-
-                                        Expanded(
-                                          child: SizedBox(
-                                            height: 45,
-                                            child: CustomButtonWidget(
-                                              onPressed: () => Get.back(),
-                                              backgroundColor: Theme.of(context).disabledColor.withValues(alpha: 0.5),
-                                              buttonText: 'cancel'.tr,
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: Dimensions.paddingSizeExtraLarge),
-
-                                        Expanded(
-                                          child: InkWell(
-                                            onTap: () {
-                                              myAccountController.makeWalletAdjustment();
-                                            },
-                                            child: Container(
-                                              height: 45,
-                                              alignment: Alignment.center,
-                                              padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
-                                              decoration: BoxDecoration(
-                                                borderRadius: BorderRadius.circular(Dimensions.radiusDefault),
-                                                color: Theme.of(context).primaryColor,
-                                              ),
-                                              child: !myAccountController.isLoading ? Text('ok'.tr, style: robotoBold.copyWith(color: Theme.of(context).cardColor, fontSize: Dimensions.fontSizeLarge),)
-                                                  : const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white)),
-                                            ),
-                                          ),
-                                        ),
-
-                                      ]),
-                                    ),
-                                  ],
-                                );
-                              });
-                            });
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: Dimensions.paddingSizeSmall, horizontal: Dimensions.paddingSizeDefault),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(Dimensions.radiusMedium),
-                              color: Theme.of(context).primaryColor,
-                            ),
-                            child: Text('adjust_payments'.tr, textAlign: TextAlign.center, style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeSmall, color: Theme.of(context).cardColor)),
-                          ),
-                        ),
-
-                      ]),
-                    ) : Container(
-                      width: context.width,
-                      padding: EdgeInsets.all(Dimensions.paddingSizeSmall),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(Dimensions.radiusDefault),
-                        color: Theme.of(context).disabledColor.withValues(alpha: 0.1),
+                      /// the money at a glance (each pair is as tall as its taller tile)
+                      if(adjustMode) ...[
+                        WalletStatTile(label: 'withdrawable_balance'.tr, value: profileController.profileModel!.withDrawableBalance, icon: Icons.account_balance_wallet_outlined, tone: WalletTone.green, wide: true),
+                        const SizedBox(height: 12),
+                      ],
+                      WalletTilePair(
+                        left: WalletStatTile(label: 'pending_withdraw'.tr, value: profileController.profileModel?.pendingWithdraw ?? 0, icon: Icons.hourglass_top_rounded, tone: WalletTone.blue),
+                        right: WalletStatTile(label: 'total_withdrawn'.tr, value: profileController.profileModel?.totalWithdrawn ?? 0, icon: Icons.check_circle_outline_rounded, tone: WalletTone.purple),
                       ),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const SizedBox(height: 12),
+                      WalletStatTile(label: 'cash_in_hand'.tr, value: profileController.profileModel?.cashInHands ?? 0, icon: Icons.payments_outlined, tone: WalletTone.amber, wide: true),
+                      const SizedBox(height: 22),
 
-                        Text(isPayable ? 'pay_able_balance'.tr : 'withdrawable_balance'.tr, style: robotoSemiBold),
-                        const SizedBox(height: Dimensions.paddingSizeExtraSmall),
-
-                        Text(isPayable ? 'you_can_pay_the_amount_to_the_admin'.tr : 'you_can_send_withdraw_request_to_admin'.tr, style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeSmall, color: Theme.of(context).hintColor)),
-                        const SizedBox(height: Dimensions.paddingSizeSmall),
-
-                        Container(
-                          padding: EdgeInsets.all(Dimensions.paddingSizeDefault),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(Dimensions.radiusDefault),
-                            color: Theme.of(context).cardColor,
-                          ),
-                          child: Row(children: [
-
-                            CustomAssetImageWidget(
-                              image: Images.balanceIcon, width: 40, height: 40,
-                            ),
-                            const SizedBox(width: Dimensions.paddingSizeSmall),
-
-                            Expanded(
-                              child: Text(
-                                PriceConverterHelper.convertPrice(isPayable ? profileController.profileModel!.payableBalance : profileController.profileModel!.withDrawableBalance),
-                                style: robotoSemiBold.copyWith(fontSize: Dimensions.fontSizeExtraLarge),
-                                textDirection: TextDirection.ltr,
-                              ),
-                            ),
-                            const SizedBox(width: Dimensions.paddingSizeSmall),
-
-                            isPayable ? InkWell(
-                              onTap: () {
-
-                                bool isRideActive = AppConstants.appMode == AppMode.ride;
-                                final config = Get.find<SplashController>().configModel;
-                                double minimumPayableAmount = isRideActive ? (config?.minAmountToPayRider ?? 0) : (config?.minAmountToPayDm ?? 0);
-
-                                if(Get.find<SplashController>().configModel!.activePaymentMethodList!.isEmpty || !Get.find<SplashController>().configModel!.digitalPayment!){
-                                  showCustomBottomSheet(child: EmptyStateBottomSheet(noPaymentMethod: Get.find<SplashController>().configModel!.activePaymentMethodList!.isEmpty || !Get.find<SplashController>().configModel!.digitalPayment!));
-                                }else if(minimumPayableAmount > profileController.profileModel!.payableBalance!){
-                                  showCustomBottomSheet(child: const EmptyStateBottomSheet());
-                                }else{
-                                  showCustomBottomSheet(child: const PaymentMethodBottomSheetWidget());
-                                }
-                              },
-                              child: Container(
-                                width: 100,
-                                padding: const EdgeInsets.symmetric(vertical: Dimensions.paddingSizeSmall, horizontal: Dimensions.paddingSizeDefault),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(Dimensions.radiusMedium),
-                                  color: Theme.of(context).primaryColor,
-                                ),
-                                child: Text('pay_now'.tr, textAlign: TextAlign.center, style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeSmall, color: Theme.of(context).cardColor)),
-                              ),
-                            ) : isAutomatedDisbursement ? const SizedBox() : InkWell(
-                              onTap: () {
-                                showCustomBottomSheet(child: WithdrawBottomSheet(withdrawAmount: profileController.profileModel?.withDrawableBalance ?? 0));
-                              },
-                              child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: Dimensions.paddingSizeSmall, horizontal: Dimensions.paddingSizeSmall),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(Dimensions.radiusMedium),
-                                    color: Theme.of(context).primaryColor,
-                                  ),
-                                  child: Icon(Icons.arrow_forward_ios_rounded, color: Theme.of(context).cardColor, size: 20)
-                              ),
-                            ),
-
-                          ]),
-                        ),
-
-                      ]),
-                    ),
-
-                    TabSectionWidget(
-                      selectedIndex: myAccountController.selectedIndex,
-                      onTabChanged: (index) {
-                        if (myAccountController.selectedIndex != index) {
-                          myAccountController.setIndex(index);
-                        }
-                      },
-                    ),
-
-                    myAccountController.selectedIndex == 0 ? SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 5),
-                        child: Row( spacing: 10, children: [
-
-                          AmountCardWidget(
-                            title: 'pending_withdraw'.tr,
-                            amount: profileController.profileModel?.pendingWithdraw ?? 0,
-                            image: Images.pendingWithdrawIcon,
-                            borderColor: Theme.of(context).disabledColor.withValues(alpha: 0.2),
-                          ),
-
-                          AmountCardWidget(
-                            title: 'total_withdrawn'.tr,
-                            amount: profileController.profileModel?.totalWithdrawn ?? 0,
-                            image: Images.alreadyWithdrawIcon,
-                            borderColor: Theme.of(context).disabledColor.withValues(alpha: 0.2),
-                          ),
-
-                          AmountCardWidget(
-                            title: 'cash_in_hand'.tr,
-                            amount: profileController.profileModel?.cashInHands ?? 0,
-                            image: Images.pendingWithdrawIcon,
-                            borderColor: Theme.of(context).disabledColor.withValues(alpha: 0.2),
-                          ),
-
-                        ]),
+                      TabSectionWidget(
+                        selectedIndex: myAccountController.selectedIndex,
+                        onTabChanged: (index) {
+                          if (myAccountController.selectedIndex != index) {
+                            myAccountController.setIndex(index);
+                          }
+                        },
                       ),
-                    ) : const SizedBox(),
-                    SizedBox(height: myAccountController.selectedIndex == 0 ? Dimensions.paddingSizeDefault : 0),
 
                     ])),
+                  ),
 
-                    TransactionSectionWidget(myAccountController: myAccountController),
-                  ],
+                  TransactionSectionWidget(myAccountController: myAccountController),
 
-                ),
+                  SliverToBoxAdapter(child: SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom * (showAlert ? 0 : 1))),
+                ],
               ),
+            ),
 
-              ((profileController.profileModel?.overFlowWarning ?? false) || (profileController.profileModel?.overFlowBlockWarning ?? false)) ? WalletAttentionAlertWidget(
-                isOverFlowBlockWarning: profileController.profileModel?.overFlowBlockWarning ?? false,
-              ) : const SizedBox(),
+            if(showAlert) WalletAttentionAlertWidget(
+              isOverFlowBlockWarning: profileController.profileModel?.overFlowBlockWarning ?? false,
+            ),
 
-            ]),
-          ) : const Center(child: CircularProgressIndicator());
-          });
+          ]);
+        });
       }),
     );
   }

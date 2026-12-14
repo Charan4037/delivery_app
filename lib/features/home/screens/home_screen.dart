@@ -4,8 +4,11 @@ import 'package:sixam_mart_delivery/features/dashboard/screens/dashboard_screen.
 import 'package:sixam_mart_delivery/features/home/widgets/active_order_widget.dart';
 import 'package:sixam_mart_delivery/features/home/widgets/active_ride_widget.dart';
 import 'package:sixam_mart_delivery/features/home/widgets/cash_in_hand_card_widget.dart';
+import 'package:sixam_mart_delivery/features/home/widgets/home_app_bar_widget.dart';
 import 'package:sixam_mart_delivery/features/home/widgets/home_earning_widget.dart';
+import 'package:sixam_mart_delivery/features/home/widgets/online_status_card_widget.dart';
 import 'package:sixam_mart_delivery/features/home/widgets/order_count_widget.dart';
+import 'package:sixam_mart_delivery/features/home/widgets/permission_warning_widget.dart';
 import 'package:sixam_mart_delivery/features/home/widgets/referal_card_widget.dart';
 import 'package:sixam_mart_delivery/features/home/widgets/ride_activity_view.dart';
 import 'package:sixam_mart_delivery/features/home/widgets/ride_floating_button_widget.dart';
@@ -17,12 +20,9 @@ import 'package:sixam_mart_delivery/features/profile/controllers/profile_control
 import 'package:sixam_mart_delivery/features/ride_module/ride_order/controllers/ride_controller.dart';
 import 'package:sixam_mart_delivery/features/ride_module/trip/controllers/trip_controller.dart';
 import 'package:sixam_mart_delivery/features/splash/controllers/splash_controller.dart';
-import 'package:sixam_mart_delivery/helper/route_helper.dart';
 import 'package:sixam_mart_delivery/util/app_constants.dart';
 import 'package:sixam_mart_delivery/util/dimensions.dart';
 import 'package:sixam_mart_delivery/util/enums.dart';
-import 'package:sixam_mart_delivery/util/images.dart';
-import 'package:sixam_mart_delivery/util/styles.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -161,6 +161,10 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
+  /// Widest the Home content gets. On phones the screen is narrower than this so nothing changes; on tablets and the web the
+  /// column stays centred and readable instead of stretching edge to edge.
+  static const double _maxContentWidth = 760;
+
   @override
   Widget build(BuildContext context) {
     return GetBuilder<ProfileController>(builder: (profileController){
@@ -168,162 +172,84 @@ class _HomeScreenState extends State<HomeScreen> {
       bool isRideActive = AppConstants.appMode == AppMode.ride;
 
       return Scaffold(
-        appBar: AppBar(
-          backgroundColor: Theme.of(context).cardColor,
-          surfaceTintColor: Theme.of(context).cardColor,
-          shadowColor: Theme.of(context).disabledColor.withValues(alpha: 0.5),
-          elevation: 2,
-          leading: Padding(
-            padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
-            child: Image.asset(Images.logoIcon, height: 30, width: 30),
-          ),
-          titleSpacing: 0,
-          title: Text(AppConstants.appName, maxLines: 1, overflow: TextOverflow.ellipsis, style: robotoMedium.copyWith(
-            color: Theme.of(context).textTheme.bodyLarge!.color, fontSize: Dimensions.fontSizeDefault,
-          )),
-          actions: [
-            IconButton(
-              icon: GetBuilder<NotificationController>(builder: (notificationController) {
-                return Stack(children: [
-
-                  Icon(Icons.notifications, size: 25, color: Theme.of(context).textTheme.bodyLarge!.color),
-
-                  notificationController.hasNotification ? Positioned(top: 0, right: 0, child: Container(
-                    height: 10, width: 10, decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.error, shape: BoxShape.circle,
-                    border: Border.all(width: 1, color: Theme.of(context).cardColor),
-                  ),
-                  )) : const SizedBox(),
-
-                ]);
-              }),
-              onPressed: () => Get.toNamed(RouteHelper.getNotificationRoute()),
-            ),
-
-            const SizedBox(width: Dimensions.paddingSizeSmall),
-          ],
-        ),
+        appBar: const HomeAppBarWidget(),
 
         body: RefreshIndicator(
+          color: Theme.of(context).primaryColor,
           onRefresh: () async {
             return await _loadData();
           },
-          child: Column(children: [
+          child: Stack(children: [
 
-            if(!_isNotificationPermissionGranted)
-              _PermissionWarning(isBatteryPermission: false, onTap: requestNotificationPermission, closeOnTap: () {
-                setState(() {
-                  _isNotificationPermissionGranted = true;
-                });
-              }),
+            LayoutBuilder(builder: (context, constraints) {
 
-            if(!_isBatteryOptimizationGranted)
-              _PermissionWarning(isBatteryPermission: true, onTap: requestBatteryOptimization, closeOnTap: () {
-                setState(() {
-                  _isBatteryOptimizationGranted = true;
-                });
-              }),
+              // Side gutter: 15 on phones, grows on wide screens so the content stays centred.
+              final double sidePadding = constraints.maxWidth > _maxContentWidth + 2 * Dimensions.paddingSizeDefault
+                  ? (constraints.maxWidth - _maxContentWidth) / 2 : Dimensions.paddingSizeDefault;
 
-            Expanded(
-              child: Stack(children: [
-                SingleChildScrollView(
-                  child: GetBuilder<ProfileController>(builder: (profileController) {
+              var config = Get.find<SplashController>().configModel;
 
-                    var config = Get.find<SplashController>().configModel;
+              bool showReferAndEarn = profileController.profileModel != null && profileController.profileModel!.earnings == 1
+                  && (isRideActive ? (config?.riderReferralData?.referalStatus ?? false) : (config?.dmReferralData?.referalStatus ?? false));
 
-                    bool showReferAndEarn = profileController.profileModel != null && profileController.profileModel!.earnings == 1
-                        && (isRideActive ? (config?.riderReferralData?.referalStatus ?? false) : (config?.dmReferralData?.referalStatus ?? false));
+              bool addNewVehicle = profileController.profileModel?.vehicle == null || profileController.profileModel?.vehicle?.vehicleRequestStatus == "pending";
 
-                    bool addNewVehicle = profileController.profileModel?.vehicle == null || profileController.profileModel?.vehicle?.vehicleRequestStatus == "pending";
+              bool showEarningWidget = profileController.profileModel != null && profileController.profileModel!.earnings == 1;
 
-                    bool showEarningWidget = profileController.profileModel != null && profileController.profileModel!.earnings == 1;
+              bool showCashInHandCard = profileController.profileModel != null && profileController.profileModel!.cashInHands! > 0;
 
-                    bool showCashInHandCard = profileController.profileModel != null && profileController.profileModel!.cashInHands! > 0;
+              return SingleChildScrollView(
+                // Always scrollable so pull-to-refresh also works when the content is short.
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(sidePadding, Dimensions.paddingSizeSmall, sidePadding, Dimensions.paddingSizeExtraLarge),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
 
+                  if(!_isNotificationPermissionGranted)
+                    PermissionWarningWidget(isBatteryPermission: false, onTap: requestNotificationPermission, closeOnTap: () {
+                      setState(() {
+                        _isNotificationPermissionGranted = true;
+                      });
+                    }),
 
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: Dimensions.paddingSizeDefault),
-                      child: Column( children: [
+                  if(!_isBatteryOptimizationGranted)
+                    PermissionWarningWidget(isBatteryPermission: true, onTap: requestBatteryOptimization, closeOnTap: () {
+                      setState(() {
+                        _isBatteryOptimizationGranted = true;
+                      });
+                    }),
 
-                        if(isRideActive)...[
-                         addNewVehicle
-                             ? VehicleAddWidget(vehicle: profileController.profileModel?.vehicle)
-                             : ActiveRideWidget(),
-                        ] else...[
-                          ActiveOrderWidget(onNavigateToOrders: ()=> Get.offAll(DashboardScreen(pageIndex: 2)))
-                        ],
+                  /// start / stop work without opening Profile
+                  const OnlineStatusCardWidget(),
 
-                        if(showEarningWidget) HomeEarningWidget(profileController: profileController,),
+                  if(isRideActive)...[
+                    addNewVehicle
+                        ? VehicleAddWidget(vehicle: profileController.profileModel?.vehicle)
+                        : const ActiveRideWidget(),
+                  ] else...[
+                    ActiveOrderWidget(onNavigateToOrders: ()=> Get.offAll(DashboardScreen(pageIndex: 2)))
+                  ],
 
-                        isRideActive
-                            ? RideOrderCountWidget(profileController: profileController)
-                            : OrderCountWidget(profileController: profileController),
+                  if(showEarningWidget) HomeEarningWidget(profileController: profileController,),
 
-                        isRideActive ? RideActivityView() : SizedBox(),
+                  isRideActive
+                      ? RideOrderCountWidget(profileController: profileController)
+                      : OrderCountWidget(profileController: profileController),
 
-                        if(showCashInHandCard) CashInHandCardWidget(profileController: profileController),
+                  isRideActive ? const RideActivityView() : const SizedBox(),
 
-                        if(showReferAndEarn) ReferralCardWidget()
+                  if(showCashInHandCard) CashInHandCardWidget(profileController: profileController),
 
-                      ]),
-                    );
-                  }),
-                ),
+                  if(showReferAndEarn) const ReferralCardWidget(),
 
-                if(isRideActive) RideMapNavigationWidget(),
-              ]),
-            ),
+                ]),
+              );
+            }),
+
+            if(isRideActive) const RideMapNavigationWidget(),
           ]),
         ),
       );
     });
   }
 
-}
-
-class _PermissionWarning extends StatelessWidget {
-  final bool isBatteryPermission;
-  final Function() onTap;
-  final Function() closeOnTap;
-  const _PermissionWarning({required this.isBatteryPermission, required this.onTap, required this.closeOnTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GetPlatform.isAndroid ? Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: Theme.of(context).textTheme.bodyLarge!.color?.withValues(alpha: 0.7),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
-          child: Row(children: [
-
-            if(isBatteryPermission)
-              Padding(
-                padding: EdgeInsets.only(right: 8.0),
-                child: Image.asset(Images.allertIcon, height: 20, width: 20),
-              ),
-
-            Expanded(
-              child: Row(children: [
-                Flexible(
-                  child: Text(
-                    isBatteryPermission ? 'for_better_performance_allow_notification_to_run_in_background'.tr
-                        : 'notification_is_disabled_please_allow_notification'.tr,
-                    maxLines: 2, style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeSmall, color: Colors.white),
-                  ),
-                ),
-                const SizedBox(width: Dimensions.paddingSizeSmall),
-                const Icon(Icons.arrow_circle_right_rounded, color: Colors.white, size: 24,),
-              ]),
-            ),
-
-            // const SizedBox(width: 20),
-          ]),
-        ),
-      ),
-    ) : const SizedBox();
-  }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/helper/responsive_helper.dart';
 import 'package:sixam_mart_delivery/util/dimensions.dart';
 import 'package:sixam_mart_delivery/util/styles.dart';
@@ -35,6 +36,15 @@ class _PaginatedSliverListViewWidgetState extends State<PaginatedSliverListViewW
   late List<int?> _offsetList;
   bool _isLoading = false;
 
+  void _onScroll() {
+    if (widget.scrollController.position.pixels == widget.scrollController.position.maxScrollExtent
+        && widget.totalSize != null && !_isLoading && widget.enabledPagination) {
+      if(mounted && !ResponsiveHelper.isDesktop(context)) {
+        _paginate();
+      }
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -42,14 +52,13 @@ class _PaginatedSliverListViewWidgetState extends State<PaginatedSliverListViewW
     _offset = 1;
     _offsetList = [1];
 
-    widget.scrollController.addListener(() {
-      if (widget.scrollController.position.pixels == widget.scrollController.position.maxScrollExtent
-          && widget.totalSize != null && !_isLoading && widget.enabledPagination) {
-        if(mounted && !ResponsiveHelper.isDesktop(context)) {
-          _paginate();
-        }
-      }
-    });
+    widget.scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    widget.scrollController.removeListener(_onScroll);
+    super.dispose();
   }
 
   void _paginate() async {
@@ -61,9 +70,11 @@ class _PaginatedSliverListViewWidgetState extends State<PaginatedSliverListViewW
         _isLoading = true;
       });
       await widget.onPaginate(_offset);
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     } else {
       if(_isLoading) {
         setState(() {
@@ -105,22 +116,35 @@ class _PaginatedSliverListViewWidgetState extends State<PaginatedSliverListViewW
 
   Widget _loader(BuildContext context, {required bool upper, required bool hide}) {
     if (hide) return const SizedBox();
+    final ProfileTokens t = ProfileTokens.of(context);
+    final bool isDesktop = ResponsiveHelper.isDesktop(context);
     final bool showSpinner = upper ? (_isLoading && widget.showLoadingInUpper) : (_isLoading && !widget.showLoadingInUpper);
+
+    Widget content;
+    if (showSpinner) {
+      content = SizedBox(height: 28, width: 28, child: CircularProgressIndicator(strokeWidth: 3, color: t.brand));
+    } else if (isDesktop && widget.totalSize != null) {
+      content = InkWell(
+        onTap: _paginate,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: Dimensions.paddingSizeSmall, horizontal: Dimensions.paddingSizeLarge),
+          margin: const EdgeInsets.only(top: Dimensions.paddingSizeSmall),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            color: t.brand,
+          ),
+          child: Text('view_more'.tr, style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeLarge, color: Colors.white)),
+        ),
+      );
+    } else {
+      content = const SizedBox();
+    }
+
     return Center(child: Padding(
-      padding: (_isLoading || ResponsiveHelper.isDesktop(context)) ? const EdgeInsets.all(Dimensions.paddingSizeSmall) : EdgeInsets.zero,
-      child: showSpinner ? const CircularProgressIndicator()
-          : (ResponsiveHelper.isDesktop(context) && widget.totalSize != null) ? InkWell(
-              onTap: _paginate,
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: Dimensions.paddingSizeSmall, horizontal: Dimensions.paddingSizeLarge),
-                margin: const EdgeInsets.only(top: Dimensions.paddingSizeSmall),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-                  color: Theme.of(context).primaryColor,
-                ),
-                child: Text('view_more'.tr, style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeLarge, color: Colors.white)),
-              ),
-            ) : const SizedBox(),
+      padding: (_isLoading || isDesktop) ? const EdgeInsets.all(Dimensions.paddingSizeSmall) : EdgeInsets.zero,
+      // The lower spinner keeps clear of the phone's bottom bar / gesture area.
+      child: (showSpinner && !upper) ? SafeArea(top: false, child: content) : content,
     ));
   }
 }

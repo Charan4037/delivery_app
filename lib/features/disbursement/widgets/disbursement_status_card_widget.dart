@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
+import 'package:sixam_mart_delivery/features/my_account/widgets/wallet_design_widgets.dart';
 import 'package:sixam_mart_delivery/helper/price_converter_helper.dart';
 import 'package:sixam_mart_delivery/util/dimensions.dart';
 import 'package:sixam_mart_delivery/util/images.dart';
 import 'package:sixam_mart_delivery/util/styles.dart';
 import 'package:just_the_tooltip/just_the_tooltip.dart';
 
+/// One money total of the disbursement page (pending / completed / canceled): a coloured icon tile, the amount and what it is.
 class DisbursementStatusCardWidget extends StatelessWidget {
   final double amount;
   final String text;
@@ -20,21 +23,42 @@ class DisbursementStatusCardWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 160, width: context.width * 0.65,
-      padding: const EdgeInsets.all(Dimensions.paddingSizeDefault),
-      margin: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeDefault, vertical: Dimensions.paddingSizeLarge),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(Dimensions.radiusDefault),
-        boxShadow: Get.isDarkMode ? null : [BoxShadow(color: Colors.grey[200]!, spreadRadius: 0.5, blurRadius: 0.5)],
-      ),
-      child: Column(children: [
+    final ProfileTokens t = ProfileTokens.of(context);
 
-        Align(
-          alignment: Alignment.topRight,
-          child: JustTheTooltip(
-            backgroundColor: Colors.black87,
+    /// pending = blue, completed = green, anything else = red (soft background, border, strong colour)
+    final Color strong = isPending ? (t.dark ? const Color(0xFF9DB1FF) : const Color(0xFF3556C9))
+        : isCompleted ? (t.dark ? const Color(0xFF5FD08D) : const Color(0xFF1F7A45)) : t.danger;
+
+    return Container(
+      width: context.width * 0.68,
+      constraints: const BoxConstraints(minWidth: 220, maxWidth: 320),
+      margin: const EdgeInsetsDirectional.only(end: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: walletCardDecoration(t, radius: 20),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+
+        Row(children: [
+          Stack(children: [
+
+            Container(
+              height: 48, width: 48,
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: strong.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(15),
+                border: Border.all(color: strong.withValues(alpha: 0.35), width: 1.5),
+              ),
+              child: Image.asset(Images.transactionReportIcon, color: strong),
+            ),
+
+            Positioned(
+              right: 4, top: 4,
+              child: Image.asset(Images.onHoldTransactionIcon, height: 13, width: 13),
+            ),
+          ]),
+          const Spacer(),
+
+          JustTheTooltip(
+            backgroundColor: t.dark ? t.brand : const Color(0xFF26332C),
             controller: isPending ? pendingToolTip : isCompleted ? completeToolTip : canceledToolTip,
             preferredDirection: AxisDirection.right,
             tailLength: 14,
@@ -47,6 +71,7 @@ class DisbursementStatusCardWidget extends StatelessWidget {
               ),
             ),
             child: InkWell(
+              borderRadius: BorderRadius.circular(20),
               onTap: () {
                 if(isPending) {
                   pendingToolTip!.showTooltip();
@@ -57,62 +82,30 @@ class DisbursementStatusCardWidget extends StatelessWidget {
                 }
               },
               child: Container(
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(color: isPending ? Colors.blue : isCompleted ? Colors.green : Colors.red, shape: BoxShape.circle),
-                child: Container(
-                  padding: const EdgeInsets.all(1),
-                  decoration: BoxDecoration(color: Theme.of(context).cardColor, shape: BoxShape.circle),
-                  child: Icon(Icons.info, color: isPending ? Colors.blue : isCompleted ? Colors.green : Colors.red, size: 15,),
-                ),
+                height: 30, width: 30,
+                decoration: BoxDecoration(color: strong.withValues(alpha: 0.12), shape: BoxShape.circle, border: Border.all(color: strong.withValues(alpha: 0.35))),
+                child: Icon(Icons.info_outline_rounded, color: strong, size: 17),
               ),
             ),
           ),
+        ]),
+        const SizedBox(height: 14),
+
+        FittedBox(
+          fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            PriceConverterHelper.convertPrice(amount),
+            style: robotoBold.copyWith(fontSize: 24, height: 1.15, color: t.text),
+            textDirection: TextDirection.ltr,
+          ),
+        ),
+        const SizedBox(height: 4),
+
+        Text(
+          text, maxLines: 2, overflow: TextOverflow.ellipsis,
+          style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeSmall, height: 1.3, color: t.textMuted),
         ),
 
-        Expanded(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-            Stack(children: [
-
-              Container(
-                height: 50, width: 50,
-                padding: const EdgeInsets.all(Dimensions.paddingSizeExtraSmall),
-                decoration: BoxDecoration(color: isPending ? Colors.blue : isCompleted ? Colors.green : Colors.red, shape: BoxShape.circle),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(100),
-                  child: Image.asset(Images.transactionReportIcon),
-                ),
-              ),
-
-              Positioned(
-                right: 10, top: 10,
-                child: Image.asset(Images.onHoldTransactionIcon, height: 15, width: 15),
-              ),
-
-            ]),
-            const SizedBox(width: Dimensions.paddingSizeDefault),
-
-            Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-
-              Text(
-                PriceConverterHelper.convertPrice(amount),
-                style: robotoBold.copyWith(
-                  fontSize: 20, color: isPending ? Colors.blue : isCompleted ? Colors.green : Colors.red,
-                ),
-                textDirection: TextDirection.ltr,
-              ),
-              const SizedBox(height: Dimensions.paddingSizeSmall),
-
-              Text(
-                text,
-                style: robotoRegular.copyWith(
-                  fontSize: Dimensions.fontSizeSmall,
-                  color: Theme.of(context).textTheme.bodyLarge!.color,
-                ),
-              ),
-
-            ]),
-          ]),
-        ),
       ]),
     );
   }

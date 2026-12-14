@@ -1,46 +1,51 @@
-import 'package:sixam_mart_delivery/util/dimensions.dart';
-import 'package:sixam_mart_delivery/util/images.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:shimmer_animation/shimmer_animation.dart';
 
+/// The grey placeholder of an order card while the list loads. Uses only flexible widths, so it fits any screen.
 class OrderShimmerWidget extends StatelessWidget {
   final bool isEnabled;
   const OrderShimmerWidget({super.key, required this.isEnabled});
 
   @override
   Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
+    final Color bone = t.dark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE9EEEB);
+
+    Widget line(double? width, {double height = 14, double radius = 6}) => Shimmer(
+      child: Container(height: height, width: width, decoration: BoxDecoration(color: bone, borderRadius: BorderRadius.circular(radius))),
+    );
+
     return Container(
-      padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
-      height: 150,
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(Dimensions.radiusDefault),
-        border: Border.all(color: Theme.of(context).disabledColor.withValues(alpha: 0.1), width: 1.5),
+        color: t.card, borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: t.cardBorder), boxShadow: t.cardShadow,
       ),
-      child: Column(children: [
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
 
         Row(children: [
-          Shimmer(child: Container(height: 15, width: 100, color: Theme.of(context).shadowColor)),
-          const Expanded(child: SizedBox()),
-          Shimmer(child: Container(width: 7, height: 7, decoration: BoxDecoration(color: Theme.of(context).primaryColor, shape: BoxShape.circle))),
-          const SizedBox(width: Dimensions.paddingSizeExtraSmall),
-          Shimmer(child: Container(height: 15, width: 70, color: Theme.of(context).shadowColor)),
+          line(110, height: 16),
+          const Spacer(),
+          line(70, height: 22, radius: 11),
         ]),
-        const SizedBox(height: Dimensions.paddingSizeDefault),
+        const SizedBox(height: 16),
 
-        Row(crossAxisAlignment: CrossAxisAlignment.center, mainAxisAlignment: MainAxisAlignment.start, children: [
-          Image.asset(Images.house, width: 20, height: 15, color: Theme.of(context).disabledColor),
-          const SizedBox(width: Dimensions.paddingSizeExtraSmall),
-          Shimmer(child: Container(height: 15, width: 200, color: Theme.of(context).shadowColor)),
+        Row(children: [
+          line(34, height: 34, radius: 11),
+          const SizedBox(width: 10),
+          Expanded(child: line(null)),
         ]),
-        const SizedBox(height: Dimensions.paddingSizeSmall),
+        const SizedBox(height: 12),
 
-        Row(crossAxisAlignment: CrossAxisAlignment.center, mainAxisAlignment: MainAxisAlignment.start, children: [
-          Icon(Icons.location_on, size: 20, color: Theme.of(context).disabledColor),
-          const SizedBox(width: Dimensions.paddingSizeExtraSmall),
-          Shimmer(child: Container(height: 15, width: 200, color: Theme.of(context).shadowColor)),
+        Row(children: [
+          line(34, height: 34, radius: 11),
+          const SizedBox(width: 10),
+          Expanded(child: line(null)),
         ]),
-        const SizedBox(height: Dimensions.paddingSizeDefault),
+        const SizedBox(height: 16),
+
+        line(null, height: 46, radius: 14),
 
       ]),
     );

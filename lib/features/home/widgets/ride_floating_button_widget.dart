@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_alert_dialog_widget.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/controllers/order_controller.dart';
 import 'package:sixam_mart_delivery/features/profile/controllers/profile_controller.dart';
 import 'package:sixam_mart_delivery/features/ride_module/map/controllers/ride_map_controller.dart';
 import 'package:sixam_mart_delivery/features/ride_module/map/screens/map_screen.dart';
 import 'package:sixam_mart_delivery/features/ride_module/ride_order/controllers/ride_controller.dart';
-import 'package:sixam_mart_delivery/util/images.dart';
 
 class RideMapNavigationWidget extends StatelessWidget {
   const RideMapNavigationWidget({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
+
     return Positioned(
       top: 100, right: 0,
       child: GestureDetector(
@@ -31,14 +33,20 @@ class RideMapNavigationWidget extends StatelessWidget {
           _onHorizontalDrag(details);
           Get.to(()=> const MapScreen());
         },
-        child: Stack(
-          children: [
-            Image.asset(Images.mapFrame, height: 120),
-            Positioned(
-              top: 40, right: 3,
-              child: Image.asset(Images.mapIcon, height: 20, width: 20,),
-            ),
-          ],
+        // A small tab sticking out of the right edge: white (black in dark mode) with a thin border, a green map icon and a little arrow.
+        child: Container(
+          height: 56, width: 52,
+          padding: const EdgeInsets.only(left: 4),
+          decoration: BoxDecoration(
+            color: t.card,
+            borderRadius: const BorderRadius.horizontal(left: Radius.circular(20)),
+            border: Border.all(color: t.cardBorder),
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: t.dark ? 0.35 : 0.12), blurRadius: 12, offset: const Offset(0, 4))],
+          ),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(Icons.chevron_left_rounded, size: 16, color: t.textMuted),
+            Icon(Icons.map_rounded, size: 24, color: t.brand),
+          ]),
         ),
       ),
     );

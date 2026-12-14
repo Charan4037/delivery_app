@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_app_bar_widget.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/features/profile/controllers/profile_controller.dart';
 import 'package:sixam_mart_delivery/features/refer_and_earn/controllers/refer_and_earn_controller.dart';
 import 'package:sixam_mart_delivery/features/refer_and_earn/widgets/referral_details.dart';
 import 'package:sixam_mart_delivery/features/refer_and_earn/widgets/referral_earning.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
 import 'package:sixam_mart_delivery/util/styles.dart';
 
+/// Refer & Earn: a two-part switch at the top (how it works / my earnings) and the chosen part under it.
 class ReferAndEarnScreen extends StatefulWidget {
   const ReferAndEarnScreen({super.key});
 
@@ -33,50 +34,58 @@ class _ReferAndEarnScreenState extends State<ReferAndEarnScreen> {
 
     @override
     Widget build(BuildContext context) {
+      final ProfileTokens t = ProfileTokens.of(context);
+
       return Scaffold(
+        backgroundColor: t.page,
         appBar: CustomAppBarWidget(title: 'refer_and_earn'.tr),
-        body: Column(children: [
+        body: Center(child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: Column(children: [
 
-          const SizedBox(height: Dimensions.paddingSizeSmall),
-
-          SizedBox(
-            height: 50,
-            child: ListView.builder(
-              itemCount: types.length,
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeSmall),
-              itemBuilder: (context, index) {
-                bool isSelected = selectedIndex == index;
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: Dimensions.paddingSizeExtraSmall, horizontal: Dimensions.paddingSizeExtraSmall),
-                  child: InkWell(
+            /// the switch: a soft track with the chosen part as a solid green chip
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(color: t.segmentTrack, borderRadius: BorderRadius.circular(14)),
+                child: Row(children: [
+                  for(int index = 0; index < types.length; index++) Expanded(child: InkWell(
                     onTap: () {
                       setState(() {
                         selectedIndex = index;
                       });
                     },
-                    borderRadius: BorderRadius.circular(50),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(50),
-                        border: Border.all(color: Theme.of(context).disabledColor.withValues(alpha: 0.5)),
-                        color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).cardColor,
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeLarge),
+                    borderRadius: BorderRadius.circular(11),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      height: 38,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
                       alignment: Alignment.center,
-                      child: Text(types[index].tr, style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeDefault, color: isSelected ? Theme.of(context).cardColor : Theme.of(context).textTheme.bodyLarge!.color)),
+                      decoration: BoxDecoration(
+                        color: selectedIndex == index ? t.brand : Colors.transparent,
+                        borderRadius: BorderRadius.circular(11),
+                        boxShadow: selectedIndex == index ? t.segmentChipShadow : null,
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          types[index].tr, maxLines: 1,
+                          style: (selectedIndex == index ? robotoBold : robotoMedium).copyWith(
+                            fontSize: 14, color: selectedIndex == index ? Colors.white : t.textSecondary,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                );
-            }),
-          ),
+                  )),
+                ]),
+              ),
+            ),
 
-          const SizedBox(height: Dimensions.paddingSizeSmall),
-
-          selectedIndex == 0 ? const ReferralDetails(status: false) : const ReferralEarningScreen(),
-        ]),
+            selectedIndex == 0 ? const ReferralDetails(status: false) : const ReferralEarningScreen(),
+          ]),
+        )),
       );
     }
 
 }
-  

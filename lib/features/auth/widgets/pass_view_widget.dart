@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/features/auth/controllers/auth_controller.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
 import 'package:sixam_mart_delivery/util/styles.dart';
 
+/// The password rules under the password field: each one turns green with a tick once it is met, and stays red with a cross until then.
 class PassViewWidget extends StatelessWidget {
   const PassViewWidget({super.key});
 
@@ -12,8 +13,8 @@ class PassViewWidget extends StatelessWidget {
     return GetBuilder<AuthController>(
       builder: (authController) {
         return Padding(
-          padding: const EdgeInsets.only(top: Dimensions.paddingSizeSmall),
-          child: Wrap(children: [
+          padding: const EdgeInsets.only(top: 10),
+          child: Wrap(spacing: 12, runSpacing: 4, children: [
 
             _View(title: '8_or_more_character'.tr, done: authController.lengthCheck),
 
@@ -40,12 +41,13 @@ class _View extends StatelessWidget {
 
   @override
   Widget build(BuildContext context){
-    return Padding(
-      padding: const EdgeInsets.only(right: Dimensions.paddingSizeExtraSmall),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(done ? Icons.check : Icons.clear, color: done ? Colors.green : Colors.red, size: 12),
-        Text(title, style: robotoRegular.copyWith(color: done ? Colors.green : Colors.red, fontSize: 12))
-      ]),
-    );
+    final ProfileTokens t = ProfileTokens.of(context);
+    final Color color = done ? t.brand : t.danger;
+
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(done ? Icons.check_circle_rounded : Icons.cancel_rounded, color: color, size: 14),
+      const SizedBox(width: 4),
+      Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: robotoMedium.copyWith(color: color, fontSize: 12))),
+    ]);
   }
 }

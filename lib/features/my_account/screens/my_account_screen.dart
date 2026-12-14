@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_app_bar_widget.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/features/disbursement/controllers/disbursement_controller.dart';
 import 'package:sixam_mart_delivery/features/my_account/controllers/my_account_controller.dart';
 import 'package:sixam_mart_delivery/features/my_account/widgets/account/income_statement_view.dart';
 import 'package:sixam_mart_delivery/features/my_account/widgets/account/my_point_view.dart';
 import 'package:sixam_mart_delivery/features/my_account/widgets/account/wallet_overview_widget.dart';
+import 'package:sixam_mart_delivery/features/my_account/widgets/wallet_design_widgets.dart';
 import 'package:sixam_mart_delivery/features/profile/controllers/profile_controller.dart';
 import 'package:sixam_mart_delivery/features/splash/controllers/splash_controller.dart';
 import 'package:sixam_mart_delivery/util/app_constants.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
 import 'package:sixam_mart_delivery/util/enums.dart';
-import 'package:sixam_mart_delivery/util/styles.dart';
 
 class MyAccountScreen extends StatefulWidget {
   const MyAccountScreen({super.key});
@@ -89,50 +89,39 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
+
     return Scaffold(
+      backgroundColor: t.page,
       appBar: CustomAppBarWidget(title: 'my_account'.tr),
 
       body: RefreshIndicator(
         onRefresh: () async {
           return await _refreshData();
         },
-        child: Column(children: [
-          const SizedBox(height: Dimensions.paddingSizeSmall),
+        child: WalletPageWidth(
+          maxWidth: 600,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
 
-          SizedBox(
-            height: 50,
-            child: ListView.builder(
-              itemCount: types.length,
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeSmall),
-              itemBuilder: (context, index) {
-                bool isSelected = selectedIndex == index;
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: Dimensions.paddingSizeExtraSmall, horizontal: Dimensions.paddingSizeExtraSmall),
-                  child: InkWell(
-                    onTap: () {
-                      setState(() {
-                        selectedIndex = index;
-                      });
-                    },
-                    borderRadius: BorderRadius.circular(50),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(50),
-                        border: Border.all(color: Theme.of(context).disabledColor.withValues(alpha: 0.5)),
-                        color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).cardColor,
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeLarge),
-                      alignment: Alignment.center,
-                      child: Text(types[index].tr, style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeDefault, color: isSelected ? Theme.of(context).cardColor : Theme.of(context).textTheme.bodyLarge!.color)),
-                    ),
-                  ),
-                );
-              }),
-          ),
+            /// the three pages of the account, as a sliding switch
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+              child: WalletSegmented(
+                labels: [for(final String type in types) type.tr],
+                selected: selectedIndex,
+                onChanged: (int index) {
+                  if(selectedIndex != index) {
+                    setState(() {
+                      selectedIndex = index;
+                    });
+                  }
+                },
+              ),
+            ),
 
-          selectedIndex == 0 ? const WalletOverviewWidget() : selectedIndex == 1 ? const MyPointView() : const IncomeStatementView(),
-        ]),
+            selectedIndex == 0 ? const WalletOverviewWidget() : selectedIndex == 1 ? const MyPointView() : const IncomeStatementView(),
+          ]),
+        ),
       ),
 
     );

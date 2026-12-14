@@ -5,13 +5,14 @@ import 'package:sixam_mart_delivery/features/delivery_module/order/domain/models
 import 'package:sixam_mart_delivery/features/profile/controllers/profile_controller.dart';
 import 'package:sixam_mart_delivery/helper/price_converter_helper.dart';
 import 'package:sixam_mart_delivery/helper/route_helper.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
 import 'package:sixam_mart_delivery/util/images.dart';
 import 'package:sixam_mart_delivery/util/styles.dart';
+import 'package:sixam_mart_delivery/common/widgets/app_dialog_widgets.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
+import 'package:sixam_mart_delivery/features/delivery_module/order/widgets/bottom_view/order_sheet_widgets.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_button_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:pin_code_fields/pin_code_fields.dart';
 
 class VerifyDeliverySheetWidget extends StatefulWidget {
   final OrderModel currentOrderModel;
@@ -62,136 +63,92 @@ class _VerifyDeliverySheetWidgetState extends State<VerifyDeliverySheetWidget> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Get.isDarkMode ? Colors.grey.shade900 : Theme.of(context).cardColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      child: GetBuilder<OrderController>(builder: (orderController) {
-        return Padding(
-          padding: const EdgeInsets.all(Dimensions.paddingSizeLarge),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
+    final ProfileTokens t = ProfileTokens.of(context);
 
-            Container(
-              height: 5, width: 50,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(Dimensions.radiusLarge),
-                color: Theme.of(context).disabledColor.withValues(alpha: 0.5),
-              ),
-            ),
+    return GetBuilder<OrderController>(builder: (orderController) {
+      return OrderSheetFrame(
+        /// the OTP step (four boxes) or the "complete the order" step (the amount)
+        body: widget.verify! ? Column(mainAxisSize: MainAxisSize.min, children: [
+          OrderSheetHero(
+            icon: Icons.lock_outline_rounded, title: 'otp_verification'.tr, description: 'enter_otp_number'.tr,
+          ),
+          const SizedBox(height: 22),
 
-            widget.verify! ? Column(children: [
-              const SizedBox(height: Dimensions.paddingSizeLarge),
+          OrderOtpField(onChanged: (String text) => orderController.setOtp(text)),
+          const SizedBox(height: 14),
 
-              Text('otp_verification'.tr, style: robotoBold, textAlign: TextAlign.center),
-              const SizedBox(height: Dimensions.paddingSizeLarge),
+          Text(
+            'collect_otp_from_customer'.tr, textAlign: TextAlign.center,
+            style: robotoMedium.copyWith(fontSize: 13.5, height: 1.4, color: t.textSecondary),
+          ),
+        ]) : Column(mainAxisSize: MainAxisSize.min, children: [
+          OrderSheetHero(
+            image: Images.deliveredSuccess,
+            title: widget.isSenderPay ? 'want_to_collect_order_amount'.tr : 'want_to_complete_the_order'.tr,
+          ),
+          const SizedBox(height: 20),
 
-              Text('enter_otp_number'.tr, style: robotoRegular.copyWith(color: Theme.of(context).disabledColor), textAlign: TextAlign.center),
-              const SizedBox(height: Dimensions.paddingSizeLarge),
+          OrderAmountTile(label: 'order_amount'.tr, amount: PriceConverterHelper.convertPrice(widget.orderAmount)),
+        ]),
 
-              SizedBox(
-                width: 200,
-                child: PinCodeTextField(
-                  length: 4,
-                  appContext: context,
-                  keyboardType: TextInputType.number,
-                  animationType: AnimationType.slide,
-                  pinTheme: PinTheme(
-                    shape: PinCodeFieldShape.underline,
-                    fieldHeight: 30,
-                    fieldWidth: 30,
-                    borderWidth: 2,
-                    borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-                    selectedColor: Theme.of(context).primaryColor,
-                    selectedFillColor: Get.isDarkMode ? Colors.grey.shade900 : Colors.white,
-                    inactiveFillColor: Get.isDarkMode ? Colors.grey.shade900 : Theme.of(context).cardColor,
-                    inactiveColor: Theme.of(context).primaryColor.withValues(alpha: 0.2),
-                    activeColor: Theme.of(context).primaryColor.withValues(alpha: 0.7),
-                    activeFillColor: Get.isDarkMode ? Colors.grey.shade900 : Theme.of(context).cardColor,
-                  ),
-                  animationDuration: const Duration(milliseconds: 300),
-                  backgroundColor: Colors.transparent,
-                  enableActiveFill: true,
-                  onChanged: (String text) => orderController.setOtp(text),
-                  beforeTextPaste: (text) => true,
-                ),
-              ),
-              const SizedBox(height: Dimensions.paddingSizeSmall),
+        /// the main button (a spinner while it works) and, for the OTP step, the "resend" line under it
+        footer: Column(mainAxisSize: MainAxisSize.min, children: [
 
-              Text('collect_otp_from_customer'.tr, style: robotoRegular, textAlign: TextAlign.center),
-              const SizedBox(height: Dimensions.paddingSizeLarge),
+          !orderController.isLoading ? CustomButtonWidget(
+            buttonText: widget.verify! ? 'submit'.tr : 'ok'.tr,
+            onPressed: (widget.verify! && orderController.otp.length != 4) ? null : () {
 
-            ]) : Column(children: [
-              const SizedBox(height: Dimensions.paddingSizeLarge),
-
-              Image.asset(Images.deliveredSuccess, height: 100, width: 100),
-              const SizedBox(height: Dimensions.paddingSizeSmall),
-
-              Text(
-                widget.isSenderPay ? 'want_to_collect_order_amount'.tr : 'want_to_complete_the_order'.tr, textAlign: TextAlign.center,
-                style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeLarge),
-              ),
-              const SizedBox(height: Dimensions.paddingSizeLarge),
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text(
-                  '${'order_amount'.tr}:', textAlign: TextAlign.center,
-                  style: robotoBold.copyWith(fontSize: Dimensions.fontSizeLarge),
-                ),
-                const SizedBox(width: Dimensions.paddingSizeExtraSmall),
-                Text(
-                  PriceConverterHelper.convertPrice(widget.orderAmount), textAlign: TextAlign.center,
-                  style: robotoBold.copyWith(fontSize: Dimensions.fontSizeLarge, color: Theme.of(context).primaryColor),
-                ),
-              ]),
-
-              const SizedBox(height: 40),
-            ]),
-
-           !orderController.isLoading ? CustomButtonWidget(
-              buttonText: widget.verify! ? 'submit'.tr : 'ok'.tr,
-              radius: Dimensions.radiusDefault,
-              margin: const EdgeInsets.only(bottom: Dimensions.paddingSizeSmall),
-              onPressed: (widget.verify! && orderController.otp.length != 4) ? null : () {
-
-                 if(widget.cod!){
-                   if(widget.verify! && widget.isParcel!) {
-                     Get.back(result: 'show_price_view');
-                   } else {
-                     Get.find<OrderController>().updateOrderStatus(widget.currentOrderModel, widget.currentOrderModel.orderStatus == 'handover' ? 'picked_up' : 'delivered', parcel: widget.isParcel, stopOtherDataCall: true);
-                   }
-                } else{
-                  Get.find<OrderController>().updateOrderStatus(widget.currentOrderModel, widget.currentOrderModel.orderStatus == 'handover' ? 'picked_up' : 'delivered', parcel: widget.isParcel).then((success) {
-                    if(success) {
-                      Get.find<ProfileController>().getProfile();
-                      Get.find<OrderController>().getRunningOrders(orderController.offset);
-                      if(!widget.isSenderPay) {
-                        Get.offAllNamed(RouteHelper.getInitialRoute());
-                      }
-                    }
-                  });
+              if(widget.cod!){
+                if(widget.verify! && widget.isParcel!) {
+                  Get.back(result: 'show_price_view');
+                } else {
+                  Get.find<OrderController>().updateOrderStatus(widget.currentOrderModel, widget.currentOrderModel.orderStatus == 'handover' ? 'picked_up' : 'delivered', parcel: widget.isParcel, stopOtherDataCall: true);
                 }
+              } else{
+                Get.find<OrderController>().updateOrderStatus(widget.currentOrderModel, widget.currentOrderModel.orderStatus == 'handover' ? 'picked_up' : 'delivered', parcel: widget.isParcel).then((success) {
+                  if(success) {
+                    Get.find<ProfileController>().getProfile();
+                    Get.find<OrderController>().getRunningOrders(orderController.offset);
+                    if(!widget.isSenderPay) {
+                      Get.offAllNamed(RouteHelper.getInitialRoute());
+                    }
+                  }
+                });
+              }
 
-              },
-            ) : const Center(child: CircularProgressIndicator()),
+            },
+          ) : const AppDialogBusy(),
 
-            widget.verify! ? Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              Text(
-                'did_not_receive_user_notification'.tr,
-                style: robotoRegular.copyWith(color: Theme.of(context).hintColor, fontSize: Dimensions.fontSizeSmall),
-              ),
+          if(widget.verify!) Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(children: [
+              Expanded(flex: 5, child: Text(
+                'did_not_receive_user_notification'.tr, maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: robotoRegular.copyWith(color: t.textMuted, fontSize: 12.5, height: 1.3),
+              )),
 
-              Get.find<NotificationController>().hideNotificationButton ? const SizedBox() : InkWell(
-                onTap: _seconds < 1 ? () {
-                  Get.find<NotificationController>().sendDeliveredNotification(widget.currentOrderModel.id);
-                  _startTimer();
-                } : null,
-                child: Text('${'resend_it'.tr}${_seconds > 0 ? ' (${_seconds}s)' : ''}', style: TextStyle(color: Theme.of(context).primaryColor),),
-              )
-            ]) : const SizedBox(),
-            const SizedBox(height: Dimensions.paddingSizeLarge),
-          ]),
-        );
-      }),
-    );
+              if(!Get.find<NotificationController>().hideNotificationButton) ...[
+                const SizedBox(width: 8),
+                Flexible(flex: 3, child: InkWell(
+                  onTap: _seconds < 1 ? () {
+                    Get.find<NotificationController>().sendDeliveredNotification(widget.currentOrderModel.id);
+                    _startTimer();
+                  } : null,
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 40), alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Text(
+                      '${'resend_it'.tr}${_seconds > 0 ? ' (${_seconds}s)' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: robotoBold.copyWith(fontSize: 13.5, color: _seconds < 1 ? t.brandDark : t.textMuted),
+                    ),
+                  ),
+                )),
+              ],
+            ]),
+          ),
+        ]),
+      );
+    });
   }
 }

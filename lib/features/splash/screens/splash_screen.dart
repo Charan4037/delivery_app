@@ -11,7 +11,6 @@ import 'package:sixam_mart_delivery/helper/route_helper.dart';
 import 'package:sixam_mart_delivery/util/app_constants.dart';
 import 'package:sixam_mart_delivery/util/dimensions.dart';
 import 'package:sixam_mart_delivery/util/images.dart';
-import 'package:sixam_mart_delivery/util/styles.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -149,12 +148,9 @@ class SplashScreenState extends State<SplashScreen> {
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(Dimensions.paddingSizeLarge),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Image.asset(Images.logo, width: 200),
-            const SizedBox(height: Dimensions.paddingSizeSmall),
-            Text(AppConstants.appName, style: robotoMedium, textAlign: TextAlign.center),
-            // Text('suffix_name'.tr, style: robotoMedium, textAlign: TextAlign.center),
-          ]),
+          /// Just the logo: it already carries the name ("Delivery"), so no extra app-name line under it. In dark mode the
+          /// white-lettering logo is used so the name stays readable.
+          child: Image.asset(Theme.of(context).brightness == Brightness.dark ? Images.logoWhite : Images.logo, width: 200),
         ),
       ),
     );

@@ -1,15 +1,17 @@
+import 'package:sixam_mart_delivery/common/widgets/app_dialog_widgets.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/controllers/order_controller.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/domain/models/order_model.dart';
+import 'package:sixam_mart_delivery/features/delivery_module/order/widgets/bottom_view/order_sheet_widgets.dart';
 import 'package:sixam_mart_delivery/features/profile/controllers/profile_controller.dart';
 import 'package:sixam_mart_delivery/helper/price_converter_helper.dart';
 import 'package:sixam_mart_delivery/helper/route_helper.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
 import 'package:sixam_mart_delivery/util/images.dart';
-import 'package:sixam_mart_delivery/util/styles.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_button_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+/// "Collect money from the customer" (cash on delivery) or "Do you want to complete the order?": success badge, the order amount
+/// in a soft green tile and one OK button (a spinner while it is saving).
 class CollectMoneyDeliverySheetWidget extends StatelessWidget {
   final OrderModel currentOrderModel;
   final bool? verify;
@@ -22,89 +24,39 @@ class CollectMoneyDeliverySheetWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Get.isDarkMode ? Colors.grey.shade900 : Theme.of(context).cardColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      child: GetBuilder<OrderController>(builder: (orderController) {
+    return GetBuilder<OrderController>(builder: (orderController) {
+      return OrderSheetFrame(
+        body: Column(mainAxisSize: MainAxisSize.min, children: [
 
-        return Padding(
-          padding: const EdgeInsets.all(Dimensions.paddingSizeLarge),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
+          cod! ? OrderSheetHero(image: Images.deliveredSuccess, title: 'collect_money_from_customer'.tr) : OrderSheetHero(
+            image: Images.deliveredSuccess, title: 'want_to_complete_the_order'.tr,
+          ),
 
-            Container(
-              height: 5, width: 50,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(Dimensions.radiusLarge),
-                color: Theme.of(context).disabledColor.withValues(alpha: 0.5),
-              ),
-            ),
+          if(cod!) ...[
+            const SizedBox(height: 20),
+            OrderAmountTile(label: 'order_amount'.tr, amount: PriceConverterHelper.convertPrice(orderAmount)),
+          ],
+        ]),
+        footer: !orderController.isLoading ? CustomButtonWidget(
+          buttonText: 'ok'.tr,
+          onPressed: () {
 
-            cod! ? Column(children: [
-              const SizedBox(height: Dimensions.paddingSizeLarge),
-
-              Image.asset(Images.deliveredSuccess, height: 100, width: 100),
-              const SizedBox(height: Dimensions.paddingSizeSmall),
-
-              Text(
-                'collect_money_from_customer'.tr, textAlign: TextAlign.center,
-                style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeLarge),
-              ),
-              const SizedBox(height: Dimensions.paddingSizeLarge),
-
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text(
-                  '${'order_amount'.tr}:', textAlign: TextAlign.center,
-                  style: robotoBold.copyWith(fontSize: Dimensions.fontSizeLarge),
-                ),
-                const SizedBox(width: Dimensions.paddingSizeExtraSmall),
-                Text(
-                  PriceConverterHelper.convertPrice(orderAmount), textAlign: TextAlign.center,
-                  style: robotoBold.copyWith(fontSize: Dimensions.fontSizeLarge, color: Theme.of(context).primaryColor),
-                ),
-              ]),
-              SizedBox(height: verify! ? 20 : 40),
-            ]) : Column(children: [
-              const SizedBox(height: Dimensions.paddingSizeLarge),
-
-              Image.asset(Images.deliveredSuccess, height: 100, width: 100),
-              const SizedBox(height: Dimensions.paddingSizeSmall),
-
-              Text(
-                'want_to_complete_the_order'.tr, textAlign: TextAlign.center,
-                style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeLarge),
-              ),
-              const SizedBox(height: Dimensions.paddingSizeLarge),
-              SizedBox(height: verify! ? 20 : 40),
-            ]),
-
-           !orderController.isLoading ? CustomButtonWidget(
-              buttonText: 'ok'.tr,
-              radius: Dimensions.radiusDefault,
-              margin: const EdgeInsets.only(bottom: Dimensions.paddingSizeSmall),
-              onPressed: () {
-
-                if(verify!){
-                  Get.offAllNamed(RouteHelper.getInitialRoute());
-                } else{
-                  Get.find<OrderController>().updateOrderStatus(currentOrderModel, isSenderPay ? 'picked_up' : 'delivered', parcel: isParcel).then((success) {
-                    if(success) {
-                      Get.find<ProfileController>().getProfile();
-                      Get.find<OrderController>().getRunningOrders(orderController.offset);
-                      if(!isSenderPay) {
-                        Get.offAllNamed(RouteHelper.getInitialRoute());
-                      }
-                    }
-                  });
+            if(verify!){
+              Get.offAllNamed(RouteHelper.getInitialRoute());
+            } else{
+              Get.find<OrderController>().updateOrderStatus(currentOrderModel, isSenderPay ? 'picked_up' : 'delivered', parcel: isParcel).then((success) {
+                if(success) {
+                  Get.find<ProfileController>().getProfile();
+                  Get.find<OrderController>().getRunningOrders(orderController.offset);
+                  if(!isSenderPay) {
+                    Get.offAllNamed(RouteHelper.getInitialRoute());
+                  }
                 }
-              },
-            ) : const Center(child: CircularProgressIndicator()),
-
-            const SizedBox(height: Dimensions.paddingSizeLarge),
-          ]),
-        );
-      }),
-    );
+              });
+            }
+          },
+        ) : const AppDialogBusy(),
+      );
+    });
   }
 }

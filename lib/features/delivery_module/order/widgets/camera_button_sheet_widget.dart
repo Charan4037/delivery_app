@@ -1,68 +1,79 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/controllers/order_controller.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
+import 'package:sixam_mart_delivery/features/delivery_module/order/widgets/bottom_view/order_sheet_widgets.dart';
 import 'package:sixam_mart_delivery/util/styles.dart';
 
+/// "Take a picture": a sheet with two big rounded choices side by side, From camera and From gallery.
 class CameraButtonSheetWidget extends StatelessWidget {
   const CameraButtonSheetWidget({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 500,
-      padding: const EdgeInsets.symmetric(vertical: Dimensions.paddingSizeDefault),
-      decoration: BoxDecoration(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(Dimensions.radiusExtraLarge)),
-        color: Theme.of(context).cardColor,
-      ),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Container(
-          height: 4, width: 50,
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(Dimensions.radiusDefault), color: Theme.of(context).disabledColor),
-        ),
-        const SizedBox(height: Dimensions.paddingSizeLarge),
-
-        Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-          InkWell(
-            onTap: (){
+    return OrderSheetFrame(
+      title: 'take_a_picture'.tr,
+      onClose: () => Get.back(),
+      body: Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(child: _PickChoice(
+            icon: Icons.camera_alt_outlined, label: 'from_camera'.tr,
+            onTap: () {
               if(Get.isBottomSheetOpen!){
                 Get.back();
               }
               Get.find<OrderController>().pickPrescriptionImage(isRemove: false, isCamera: true);
             },
-            child: Column(children: [
-              Container(
-                padding: const EdgeInsets.all(Dimensions.paddingSizeLarge),
-                decoration: BoxDecoration(shape: BoxShape.circle, color: Theme.of(context).primaryColor.withValues(alpha: 0.2)),
-                child: Icon(Icons.camera_alt_outlined, size: 45, color: Theme.of(context).primaryColor),
-              ),
-              const SizedBox(height: Dimensions.paddingSizeSmall),
+          )),
+          const SizedBox(width: 12),
 
-              Text('from_camera'.tr, style: robotoMedium)
-            ]),
-          ),
-
-          InkWell(
+          Expanded(child: _PickChoice(
+            icon: Icons.photo_library_outlined, label: 'from_gallery'.tr,
             onTap: () {
               if(Get.isBottomSheetOpen!){
                 Get.back();
               }
               Get.find<OrderController>().pickPrescriptionImage(isRemove: false, isCamera: false);
             },
-            child: Column(children: [
-              Container(
-                padding: const EdgeInsets.all(Dimensions.paddingSizeLarge),
-                decoration: BoxDecoration(shape: BoxShape.circle, color: Theme.of(context).primaryColor.withValues(alpha: 0.2)),
-                child: Icon(Icons.photo_library_outlined, size: 45, color: Theme.of(context).primaryColor),
-              ),
-              const SizedBox(height: Dimensions.paddingSizeSmall),
-
-              Text('from_gallery'.tr, style: robotoMedium),
-            ]),
-          )
+          )),
         ]),
-      ]),
+      ),
+    );
+  }
+}
+
+/// One choice: a soft green round badge with an icon over a bold label, in a rounded card.
+class _PickChoice extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  const _PickChoice({required this.icon, required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
+    final BorderRadius radius = BorderRadius.circular(18);
+
+    return Material(
+      color: t.card, borderRadius: radius,
+      child: InkWell(
+        onTap: onTap, borderRadius: radius,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 18),
+          decoration: BoxDecoration(borderRadius: radius, border: Border.all(color: t.cardBorder)),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              height: 64, width: 64,
+              decoration: BoxDecoration(color: t.tileBg, shape: BoxShape.circle, border: Border.all(color: t.tileBorder)),
+              child: Icon(icon, size: 30, color: t.brandDark),
+            ),
+            const SizedBox(height: 12),
+
+            Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: robotoBold.copyWith(fontSize: 14.5, height: 1.25, color: t.text)),
+          ]),
+        ),
+      ),
     );
   }
 }

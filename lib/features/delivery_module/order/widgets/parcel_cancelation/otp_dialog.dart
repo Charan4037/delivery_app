@@ -1,96 +1,54 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:pin_code_fields/pin_code_fields.dart';
-import 'package:sixam_mart_delivery/common/widgets/custom_button_widget.dart';
+import 'package:sixam_mart_delivery/common/widgets/app_dialog_widgets.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/controllers/order_controller.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
-import 'package:sixam_mart_delivery/util/styles.dart';
+import 'package:sixam_mart_delivery/features/delivery_module/order/widgets/bottom_view/order_sheet_widgets.dart';
 
+/// "Enter the cancellation OTP": a dialog with a green badge, the instruction, four code boxes and a Submit button. It scrolls
+/// when the keyboard leaves little room.
 class OtpDialog extends StatelessWidget {
   final int orderId;
   const OtpDialog({super.key, required this.orderId});
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Dimensions.radiusExtraLarge)),
-      insetPadding: const EdgeInsets.all(30),
-      clipBehavior: Clip.antiAliasWithSaveLayer,
+    final AppDialogColors c = AppDialogColors.of(context);
+
+    return AppDialogShell(
+      maxWidth: 440,
       child: GetBuilder<OrderController>(builder: (orderController) {
-        return SizedBox(
-          width: 500,
+        return SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
 
+            /// close
             Align(
-              alignment: Alignment.topRight,
+              alignment: AlignmentDirectional.centerEnd,
               child: InkWell(
                 onTap: () => Get.back(),
+                customBorder: const CircleBorder(),
                 child: Container(
-                  margin: const EdgeInsets.all(Dimensions.paddingSizeSmall),
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).disabledColor.withValues(alpha: 0.3),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(Icons.clear, color: Theme.of(context).cardColor, size: 16),
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(color: c.surface, shape: BoxShape.circle, border: Border.all(color: c.line)),
+                  child: Icon(Icons.close_rounded, color: c.muted, size: 18),
                 ),
               ),
             ),
 
-            Text('enter_cancellation_otp'.tr, style: robotoBold.copyWith(fontSize: Dimensions.fontSizeLarge)),
-            SizedBox(height: Dimensions.paddingSizeExtraSmall),
+            const AppDialogIconBubble(icon: Icons.lock_outline_rounded, tone: AppDialogTone.info, size: 64),
+            const SizedBox(height: 14),
 
-            Text(
-              'collect_the_otp_from_customer'.tr,
-              style: robotoRegular.copyWith(color: Theme.of(context).hintColor),
-              textAlign: TextAlign.center,
+            AppDialogTexts(title: 'enter_cancellation_otp'.tr, description: 'collect_the_otp_from_customer'.tr),
+            const SizedBox(height: 22),
+
+            OrderOtpField(onChanged: (String text) => orderController.setOtp(text)),
+            const SizedBox(height: 24),
+
+            orderController.isLoading ? const AppDialogBusy() : AppDialogButton(
+              label: 'submit'.tr,
+              onTap: () {
+                orderController.submitParcelReturn(orderId: orderId);
+              },
             ),
-            SizedBox(height: Dimensions.paddingSizeExtraLarge),
-
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 40),
-              child: PinCodeTextField(
-                length: 4,
-                appContext: context,
-                keyboardType: TextInputType.number,
-                animationType: AnimationType.slide,
-                pinTheme: PinTheme(
-                  shape: PinCodeFieldShape.box,
-                  fieldHeight: 45,
-                  fieldWidth: 45,
-                  borderWidth: 0.5,
-                  activeBorderWidth: 0.5,
-                  selectedBorderWidth: 0.7,
-                  borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-                  selectedColor: Theme.of(context).primaryColor,
-                  selectedFillColor: Theme.of(context).disabledColor.withValues(alpha: 0.2),
-                  inactiveFillColor: Theme.of(context).disabledColor.withValues(alpha: 0.2),
-                  inactiveColor: Colors.transparent,
-                  activeColor: Theme.of(context).primaryColor.withValues(alpha: 0.4),
-                  activeFillColor: Theme.of(context).disabledColor.withValues(alpha: 0.2),
-                ),
-                animationDuration: const Duration(milliseconds: 300),
-                backgroundColor: Colors.transparent,
-                enableActiveFill: true,
-                onChanged: (String text) => orderController.setOtp(text),
-                beforeTextPaste: (text) => true,
-              ),
-            ),
-            SizedBox(height: Dimensions.paddingSizeLarge),
-
-            SizedBox(
-              width: 200,
-              child: CustomButtonWidget(
-                isLoading: orderController.isLoading,
-                buttonText: 'submit'.tr,
-                onPressed: () {
-                  orderController.submitParcelReturn(orderId: orderId);
-                },
-              ),
-            ),
-
-            SizedBox(height: 40),
-
           ]),
         );
       }),

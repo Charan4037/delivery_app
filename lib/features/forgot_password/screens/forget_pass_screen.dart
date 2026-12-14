@@ -3,13 +3,13 @@ import 'package:sixam_mart_delivery/features/splash/controllers/splash_controlle
 import 'package:sixam_mart_delivery/features/forgot_password/controllers/forgot_password_controller.dart';
 import 'package:sixam_mart_delivery/helper/custom_validator_helper.dart';
 import 'package:sixam_mart_delivery/helper/route_helper.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
-import 'package:sixam_mart_delivery/util/images.dart';
 import 'package:sixam_mart_delivery/util/styles.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_app_bar_widget.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_button_widget.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_snackbar_widget.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_text_field_widget.dart';
+import 'package:sixam_mart_delivery/common/widgets/flow_widgets.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -33,48 +33,62 @@ class _ForgetPassScreenState extends State<ForgetPassScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
+
     return Scaffold(
+      backgroundColor: t.page,
 
       appBar: CustomAppBarWidget(title: 'forgot_password'.tr),
 
-      body: Center(
+      body: SafeArea(child: Align(
+        alignment: Alignment.topCenter,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(Dimensions.paddingSizeDefault),
-          child: Column(children: [
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 28, 16, 16),
+          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520), child: Column(children: [
 
-            Image.asset(Images.forgot, height: 220),
+            /// a card with a round green icon, the short explanation and the phone field
+            FlowCard(
+              radius: 20,
+              padding: const EdgeInsets.fromLTRB(18, 24, 18, 22),
+              child: Column(children: [
 
-            Padding(
-              padding: const EdgeInsets.all(30),
-              child: Text('please_enter_mobile'.tr, style: robotoRegular, textAlign: TextAlign.center),
+                const FlowIconTile(icon: Icons.lock_reset_rounded, size: 68, round: true),
+                const SizedBox(height: 16),
+
+                Text('please_enter_mobile'.tr, style: robotoMedium.copyWith(fontSize: 15, height: 1.45, color: t.textSecondary), textAlign: TextAlign.center),
+                const SizedBox(height: 24),
+
+                CustomTextFieldWidget(
+                  hintText: 'xxx-xxxx-xxxx',
+                  labelText: 'phone_number'.tr,
+                  controller: _numberController,
+                  inputType: TextInputType.phone,
+                  inputAction: TextInputAction.done,
+                  isPhone: true,
+                  isRequired: true,
+                  onCountryChanged: (CountryCode countryCode) {
+                    _countryDialCode = countryCode.dialCode;
+                    _countryCode = countryCode.code;
+                  },
+                  countryDialCode: _countryCode ?? CountryCode.fromCountryCode(Get.find<SplashController>().configModel!.country!).code,
+                ),
+
+              ]),
             ),
-
-            CustomTextFieldWidget(
-              hintText: 'xxx-xxxx-xxxx',
-              labelText: 'phone_number'.tr,
-              controller: _numberController,
-              inputType: TextInputType.phone,
-              inputAction: TextInputAction.done,
-              isPhone: true,
-              isRequired: true,
-              onCountryChanged: (CountryCode countryCode) {
-                _countryDialCode = countryCode.dialCode;
-                _countryCode = countryCode.code;
-              },
-              countryDialCode: _countryCode ?? CountryCode.fromCountryCode(Get.find<SplashController>().configModel!.country!).code,
-            ),
-            const SizedBox(height: Dimensions.paddingSizeExtraLarge),
+            const SizedBox(height: 20),
 
             GetBuilder<ForgotPasswordController>(builder: (forgotPasswordController) {
-              return !forgotPasswordController.isLoading ? CustomButtonWidget(
+              return CustomButtonWidget(
                 buttonText: 'next'.tr,
+                isLoading: forgotPasswordController.isLoading,
                 onPressed: () => _forgetPass(_countryDialCode!),
-              ) : const Center(child: CircularProgressIndicator());
+              );
             }),
 
-          ]),
+          ])),
         ),
-      ),
+      )),
     );
   }
 

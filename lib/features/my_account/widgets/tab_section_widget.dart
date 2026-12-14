@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
-import 'package:sixam_mart_delivery/util/styles.dart';
+import 'package:sixam_mart_delivery/features/my_account/widgets/wallet_design_widgets.dart';
 
+/// The switch between the three money lists (withdraw history, payment history, wallet earning): a soft pill with a sliding green chip.
 class TabSectionWidget extends StatelessWidget {
   final int selectedIndex;
   final Function(int) onTabChanged;
@@ -11,67 +11,11 @@ class TabSectionWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: Dimensions.paddingSizeLarge, bottom: Dimensions.paddingSizeSmall),
-      child: Row(children: [
-        _TabItem(
-          selectedIndex: selectedIndex, onTabChanged: onTabChanged,
-          title: 'withdraw_history'.tr,
-          index: 0,
-        ),
-
-        _TabItem(
-          selectedIndex: selectedIndex, onTabChanged: onTabChanged,
-          title: 'payment_history'.tr,
-          index: 1,
-        ),
-
-        _TabItem(
-          selectedIndex: selectedIndex, onTabChanged: onTabChanged,
-          title: 'wallet_earning'.tr,
-          index: 2,
-        ),
-      ]),
+    return WalletSegmented(
+      labels: ['withdraw_history'.tr, 'payment_history'.tr, 'wallet_earning'.tr],
+      selected: selectedIndex,
+      onChanged: onTabChanged,
     );
   }
 
-}
-
-class _TabItem extends StatelessWidget {
-  final int selectedIndex;
-  final Function(int) onTabChanged;
-  final String title;
-  final int index;
-  const _TabItem({required this.selectedIndex, required this.onTabChanged, required this.title, required this.index});
-
-  @override
-  Widget build(BuildContext context) {
-    final isSelected = selectedIndex == index;
-
-    return Expanded(
-      child: InkWell(
-        onTap: () => onTabChanged(index),
-        hoverColor: Colors.transparent,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.center, children: [
-          Text(
-            title,
-            style: robotoMedium.copyWith(
-              color: isSelected ? Theme.of(context).textTheme.bodyLarge?.color : Theme.of(context).disabledColor,
-              fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-            ),
-          ),
-          const SizedBox(height: 3),
-
-          Container(
-            height: 3,
-            margin: const EdgeInsets.only(top: Dimensions.paddingSizeExtraSmall),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-              color: isSelected ? Theme.of(context).primaryColor : null,
-            ),
-          ),
-        ]),
-      ),
-    );
-  }
 }

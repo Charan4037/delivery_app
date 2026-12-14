@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:developer';
-import 'package:audioplayers/audioplayers.dart';
+import 'package:sixam_mart_delivery/helper/alarm_sound_helper.dart';
 import 'package:dart_pusher_channels/dart_pusher_channels.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
@@ -97,8 +97,8 @@ class PusherHelper{
           Get.find<RideController>().ongoingTripList().then((value){
             if((Get.find<RideController>().ongoingRide ?? []).isEmpty){
               Get.find<RideController>().getPendingRideRequestList(1);
-              AudioPlayer audio = AudioPlayer();
-              audio.play(AssetSource('notification.mp3'));
+              AlarmSound.ring(null);
+              AlarmSound.buzz();
               Get.find<RideController>().setRideId(jsonDecode(event.data!)['trip_id'].toString());
               Get.find<RideController>().getRideDetailBeforeAccept(jsonDecode(event.data!)['trip_id'].toString()).then((value) {
                 if (value.statusCode == 200) {

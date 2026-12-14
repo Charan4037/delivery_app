@@ -2,14 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_bottom_sheet_widget.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_button_widget.dart';
+import 'package:sixam_mart_delivery/common/widgets/app_dialog_widgets.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_snackbar_widget.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_text_field_widget.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/controllers/order_controller.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/domain/models/order_model.dart';
+import 'package:sixam_mart_delivery/features/delivery_module/order/widgets/bottom_view/order_sheet_widgets.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/widgets/parcel_cancelation/custom_check_box_widget.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/widgets/parcel_cancelation/parcel_return_date_time_bottom_sheet.dart';
 import 'package:sixam_mart_delivery/util/app_constants.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
 import 'package:sixam_mart_delivery/util/styles.dart';
 
 class CancellationReasonBottomSheet extends StatefulWidget {
@@ -40,114 +42,74 @@ class _CancellationReasonBottomSheetState extends State<CancellationReasonBottom
 
   @override
   Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
+
     return GetBuilder<OrderController>(builder: (orderController) {
-      return Container(
-        width: context.width,
-        padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        child: Stack(children: [
-          Padding(
-            padding: const EdgeInsets.only(left: Dimensions.paddingSizeSmall, right: Dimensions.paddingSizeSmall),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      final bool hasReasons = orderController.parcelCancellationReasons != null && orderController.parcelCancellationReasons!.isNotEmpty;
 
-              Center(
-                child: Container(
-                  height: 5, width: 40,
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).disabledColor.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(Dimensions.radiusDefault),
-                  ),
-                ),
-              ),
-              const SizedBox(height: Dimensions.paddingSizeLarge),
+      return OrderSheetFrame(
+        title: hasReasons ? 'please_select_cancellation_reason'.tr : 'cancel_delivery'.tr,
+        onClose: () => Get.back(),
 
-              orderController.parcelCancellationReasons != null && orderController.parcelCancellationReasons!.isNotEmpty ? Text('please_select_cancellation_reason'.tr, style: robotoBold.copyWith(fontSize: Dimensions.fontSizeLarge)) : SizedBox(),
+        /// the reasons (tick boxes) and the comment
+        body: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
 
-              orderController.parcelCancellationReasons != null ? orderController.parcelCancellationReasons!.isNotEmpty ? Flexible(
-                child: ListView.builder(
-                  padding: const EdgeInsets.symmetric(vertical: Dimensions.paddingSizeSmall),
-                  shrinkWrap: true,
-                  itemCount: orderController.parcelCancellationReasons?.length,
-                  itemBuilder: (context, index) {
-                    final reason = orderController.parcelCancellationReasons?[index];
-                    return CustomCheckBoxWidget(
-                      title: reason?.reason ?? '',
-                      value: orderController.isReasonSelected(reason?.reason ?? ''),
-                      onClick: (bool? selected) {
-                        orderController.toggleParcelCancelReason(reason!.reason!, selected ?? false);
-                      },
-                    );
-                  },
-                ),
-              ) : SizedBox() : const Center(child: Padding(padding: EdgeInsets.symmetric(vertical: Dimensions.paddingSizeDefault), child: CircularProgressIndicator())),
-
-              Text(
-                'comments'.tr,
-                style: robotoBold.copyWith(fontSize: Dimensions.fontSizeExtraLarge),
-              ),
-              const SizedBox(height: Dimensions.paddingSizeSmall),
-
-              CustomTextFieldWidget(
-                controller: commentController,
-                hintText: 'type_here_your_cancel_reason'.tr,
-                showLabelText: false,
-                maxLines: 2,
-                inputType: TextInputType.multiline,
-                inputAction: TextInputAction.done,
-                capitalization: TextCapitalization.sentences,
-              ),
-              const SizedBox(height: Dimensions.paddingSizeLarge),
-
-              CustomButtonWidget(
-                buttonText: 'submit'.tr,
-                isLoading: orderController.isLoading,
-                onPressed: () async {
-                  if((orderController.selectedParcelCancelReason != null && orderController.selectedParcelCancelReason!.isNotEmpty) || commentController.text.isNotEmpty) {
-                    await orderController.updateOrderStatus(OrderModel(id: widget.orderId), parcel: true, AppConstants.canceled, reasons: orderController.selectedParcelCancelReason,
-                      comment: commentController.text.trim(), stopOtherDataCall: true).then((success) async {
-                      if(success) {
-                        showCustomBottomSheet(
-                          child: ParcelReturnDateTimeBottomSheet(orderId: widget.orderId, canceledDateTime: orderController.orderModel!.canceled!),
-                        );
-                        await orderController.getOrderWithId(widget.orderId);
-                      }
-                    });
-                  }else{
-                    if(orderController.selectedParcelCancelReason != null && orderController.selectedParcelCancelReason!.isNotEmpty){
-                      showCustomSnackBar('you_did_not_select_any_reason'.tr);
-                    }else if(commentController.text.isNotEmpty){
-                      showCustomSnackBar('you_did_not_write_any_comment'.tr);
-                    }
-                  }
+          orderController.parcelCancellationReasons != null ? hasReasons ? Column(children: [
+            for(int index = 0; index < orderController.parcelCancellationReasons!.length; index++) ...[
+              if(index > 0) const SizedBox(height: 10),
+              CustomCheckBoxWidget(
+                title: orderController.parcelCancellationReasons![index].reason ?? '',
+                value: orderController.isReasonSelected(orderController.parcelCancellationReasons![index].reason ?? ''),
+                onClick: (bool? selected) {
+                  orderController.toggleParcelCancelReason(orderController.parcelCancellationReasons![index].reason!, selected ?? false);
                 },
               ),
+            ],
+          ]) : const SizedBox() : const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Center(child: AppDialogBusy())),
+          const SizedBox(height: 20),
 
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: Dimensions.paddingSizeLarge),
-                child: InkWell(
-                  onTap: () => Get.back(),
-                  child: Center(
-                    child: Text(
-                      'continue_delivery'.tr,
-                      style: robotoBold.copyWith(fontSize: Dimensions.fontSizeLarge, decoration: TextDecoration.underline),
-                    ),
-                  ),
-                ),
-              ),
+          Text('comments'.tr, style: robotoBold.copyWith(fontSize: 16, color: t.text)),
+          const SizedBox(height: 10),
 
-            ]),
+          CustomTextFieldWidget(
+            controller: commentController,
+            hintText: 'type_here_your_cancel_reason'.tr,
+            showLabelText: false,
+            maxLines: 2,
+            inputType: TextInputType.multiline,
+            inputAction: TextInputAction.done,
+            capitalization: TextCapitalization.sentences,
           ),
+        ]),
 
-          Positioned(
-            top: 0, right: 0,
-            child: InkWell(
-              onTap: () => Get.back(),
-              child: Icon(Icons.clear, color: Theme.of(context).disabledColor, size: 20),
-            ),
+        /// Submit, and a quiet "continue delivery" under it
+        footer: Column(mainAxisSize: MainAxisSize.min, children: [
+          CustomButtonWidget(
+            buttonText: 'submit'.tr,
+            isLoading: orderController.isLoading,
+            onPressed: () async {
+              if((orderController.selectedParcelCancelReason != null && orderController.selectedParcelCancelReason!.isNotEmpty) || commentController.text.isNotEmpty) {
+                await orderController.updateOrderStatus(OrderModel(id: widget.orderId), parcel: true, AppConstants.canceled, reasons: orderController.selectedParcelCancelReason,
+                  comment: commentController.text.trim(), stopOtherDataCall: true).then((success) async {
+                  if(success) {
+                    showCustomBottomSheet(
+                      child: ParcelReturnDateTimeBottomSheet(orderId: widget.orderId, canceledDateTime: orderController.orderModel!.canceled!),
+                    );
+                    await orderController.getOrderWithId(widget.orderId);
+                  }
+                });
+              }else{
+                if(orderController.selectedParcelCancelReason != null && orderController.selectedParcelCancelReason!.isNotEmpty){
+                  showCustomSnackBar('you_did_not_select_any_reason'.tr);
+                }else if(commentController.text.isNotEmpty){
+                  showCustomSnackBar('you_did_not_write_any_comment'.tr);
+                }
+              }
+            },
           ),
+          const SizedBox(height: 4),
+
+          OrderTextLink(label: 'continue_delivery'.tr, onTap: () => Get.back()),
         ]),
       );
     });

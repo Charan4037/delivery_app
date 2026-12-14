@@ -1,91 +1,67 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:sixam_mart_delivery/common/widgets/custom_button_widget.dart';
+import 'package:sixam_mart_delivery/common/widgets/app_dialog_widgets.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_snackbar_widget.dart';
+import 'package:sixam_mart_delivery/common/widgets/flow_widgets.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/features/auth/controllers/auth_controller.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
 import 'package:sixam_mart_delivery/util/images.dart';
 import 'package:sixam_mart_delivery/util/styles.dart';
 
+/// "Are you sure?" sheet for turning the system notifications on or off: a pale badge with the warning picture, a bold question,
+/// a softer line saying what happens, and a Yes / No pair of buttons (a spinner while it is saving).
 class NotificationStatusChangeBottomSheet extends StatelessWidget {
   const NotificationStatusChangeBottomSheet({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Container(
-        width: context.width,
-        padding: const EdgeInsets.all(Dimensions.paddingSizeLarge),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(Dimensions.radiusExtraLarge), topRight: Radius.circular(Dimensions.radiusExtraLarge),
-          ),
-        ),
-        child: GetBuilder<AuthController>(builder: (authController) {
-          return Column(mainAxisSize: MainAxisSize.min, children: [
+    final ProfileTokens t = ProfileTokens.of(context);
 
-            Container(
-              height: 5, width: 50,
-              decoration: BoxDecoration(
-                color: Theme.of(context).hintColor.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-              ),
+    return GetBuilder<AuthController>(builder: (authController) {
+      return FlowSheet(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(22, 16, 22, 22 + MediaQuery.of(context).padding.bottom),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+
+            AppDialogIconBubble(image: Images.cautionDialogIcon, size: 72, tone: authController.notification ? AppDialogTone.danger : AppDialogTone.info),
+            const SizedBox(height: 16),
+
+            Text('are_you_sure'.tr, textAlign: TextAlign.center, style: robotoBold.copyWith(fontSize: 19, height: 1.25, color: t.text)),
+            const SizedBox(height: 8),
+
+            Text(
+              !authController.notification ? 'you_want_to_enable_notification'.tr : 'you_want_to_disable_notification'.tr,
+              textAlign: TextAlign.center, style: robotoRegular.copyWith(fontSize: 14.5, height: 1.45, color: t.textMuted),
             ),
-            const SizedBox(height: 35),
+            const SizedBox(height: 24),
 
-            Image.asset(
-              Images.cautionDialogIcon, height: 60, width: 60,
-            ),
-            const SizedBox(height: 35),
+            authController.notificationLoading ? const AppDialogBusy() : Row(children: [
 
-            Text('are_you_sure'.tr, style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeLarge), textAlign: TextAlign.center),
-            const SizedBox(height: Dimensions.paddingSizeSmall),
-
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeLarge),
-              child: Text(
-                !authController.notification ? 'you_want_to_enable_notification'.tr : 'you_want_to_disable_notification'.tr,
-                style: robotoRegular.copyWith(color: Theme.of(context).hintColor), textAlign: TextAlign.center,
-              ),
-            ),
-            const SizedBox(height: 50),
-
-            Row(children: [
-
-              Expanded(
-                child: !authController.notificationLoading ? CustomButtonWidget(
-                  onPressed: () async {
-                    if(await Permission.notification.status.isDenied || await Permission.notification.status.isPermanentlyDenied){
-                      showCustomSnackBar('make_sure_to_enable_app_notifications_first'.tr);
-                    }else{
-                      await authController.setNotificationActive(!authController.notification);
-                      Get.back();
-                    }
-                  },
-                  buttonText: 'yes'.tr,
-                  backgroundColor: Theme.of(context).colorScheme.error,
-                ) : Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.error)),
-              ),
-              const SizedBox(width: Dimensions.paddingSizeSmall),
-
-              Expanded(
-                child: CustomButtonWidget(
-                  onPressed: () {
+              Expanded(child: AppDialogButton(
+                label: 'yes'.tr,
+                kind: authController.notification ? AppDialogButtonKind.danger : AppDialogButtonKind.primary,
+                onTap: () async {
+                  if(await Permission.notification.status.isDenied || await Permission.notification.status.isPermanentlyDenied){
+                    showCustomSnackBar('make_sure_to_enable_app_notifications_first'.tr);
+                  }else{
+                    await authController.setNotificationActive(!authController.notification);
                     Get.back();
-                  },
-                  buttonText: 'no'.tr,
-                  backgroundColor: Theme.of(context).disabledColor.withValues(alpha: 0.5),
-                  fontColor: Theme.of(context).textTheme.bodyLarge!.color,
-                ),
-              ),
+                  }
+                },
+              )),
+              const SizedBox(width: 12),
+
+              Expanded(child: AppDialogButton(
+                label: 'no'.tr, kind: AppDialogButtonKind.quiet,
+                onTap: () => Get.back(),
+              )),
 
             ]),
 
-          ]);
-        }),
-      ),
-    );
+          ]),
+        ),
+      );
+    });
   }
 }

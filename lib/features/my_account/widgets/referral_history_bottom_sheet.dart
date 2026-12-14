@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:sixam_mart_delivery/features/my_account/domain/models/referral_report_model.dart';
+import 'package:sixam_mart_delivery/features/my_account/widgets/wallet_design_widgets.dart';
 import 'package:sixam_mart_delivery/helper/date_converter_helper.dart';
 import 'package:sixam_mart_delivery/helper/price_converter_helper.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
-import 'package:sixam_mart_delivery/util/styles.dart';
 
+/// The details of one referral earning: the amount on top, the transaction id and date, and what it was for.
 class ReferralHistoryBottomSheet extends StatelessWidget {
   final RefrealEarnings? refrealEarnings;
   const ReferralHistoryBottomSheet({super.key, this.refrealEarnings});
@@ -13,67 +13,19 @@ class ReferralHistoryBottomSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
 
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(Dimensions.radiusLarge)),
+    return WalletDetailSheet(
+      header: WalletSheetHeader(
+        title: 'earning'.tr,
+        amount: PriceConverterHelper.convertPrice(refrealEarnings?.amount??0),
+        icon: Icons.group_add_rounded,
+        lines: [
+          '${'transaction_id'.tr}: #${refrealEarnings?.transactionId??''}',
+          DateConverterHelper.utcToDateTime(refrealEarnings!.createdAt!),
+        ],
       ),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-
-        Container(
-          height: 5, width: 50,
-          margin: const EdgeInsets.only(top: Dimensions.paddingSizeSmall, bottom: Dimensions.paddingSizeDefault),
-          decoration: BoxDecoration(
-            color: Theme.of(context).disabledColor.withValues(alpha: 0.3),
-            borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-          ),
-        ),
-
-        Text(
-          'earning'.tr,
-          style: robotoBold.copyWith(color: const Color(0xff313F38), fontSize: Dimensions.fontSizeExtraLarge)
-        ),
-        const SizedBox(height: Dimensions.paddingSizeDefault),
-
-        Text(PriceConverterHelper.convertPrice(refrealEarnings?.amount??0), style: robotoBold.copyWith(fontSize: Dimensions.fontSizeExtraLarge + 2, color: Theme.of(context).primaryColor)),
-
-        RichText(
-          textAlign: TextAlign.center,
-          text: TextSpan(
-            children: [
-              TextSpan(text: 'transaction_id'.tr, style: robotoRegular.copyWith(color: Theme.of(context).textTheme.bodyLarge!.color?.withValues(alpha: 0.5))),
-              TextSpan(text: ': #', style: robotoRegular.copyWith(color: Theme.of(context).textTheme.bodyLarge!.color?.withValues(alpha: 0.5))),
-              TextSpan(text: refrealEarnings?.transactionId??'', style: robotoBold.copyWith(color: Theme.of(context).textTheme.bodyLarge!.color)),
-            ],
-          ),
-        ),
-
-        Text(DateConverterHelper.utcToDateTime(refrealEarnings!.createdAt!), style: robotoRegular.copyWith(color: Theme.of(context).hintColor)),
-
-        Padding(
-          padding: const EdgeInsets.all(Dimensions.paddingSizeLarge),
-          child: Column(children: [
-            Container(
-              padding: const EdgeInsets.all(Dimensions.paddingSizeDefault),
-              decoration: BoxDecoration(
-                color: const Color(0xff313F38).withValues(alpha: 0.03),
-                borderRadius: BorderRadius.circular(Dimensions.radiusDefault),
-              ),
-              child: Column(children: [
-
-                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                  Text('refer_and_earn'.tr, style: robotoBold.copyWith(fontSize: Dimensions.fontSizeLarge)),
-
-                  Text(PriceConverterHelper.convertPrice(refrealEarnings?.amount??0), style: robotoBold.copyWith(fontSize: Dimensions.fontSizeLarge)),
-                ]),
-
-              ]),
-            ),
-          ]),
-        ),
-
-      ]),
+      rows: [
+        WalletDetailRow(label: 'refer_and_earn'.tr, bold: true, value: PriceConverterHelper.convertPrice(refrealEarnings?.amount??0)),
+      ],
     );
   }
 }

@@ -1,10 +1,14 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/features/ride_module/trip/controllers/trip_controller.dart';
 import 'package:sixam_mart_delivery/helper/price_converter_helper.dart';
 import 'package:sixam_mart_delivery/util/styles.dart';
 
+/// The earning line chart: a soft green line with a faded area under it, light dashed guide lines, muted labels (they follow the
+/// light / dark theme) and a small dark tooltip with the amount. It takes the width and (when the parent gives one) the height it is
+/// given; the room kept for the amounts on the left shrinks on narrow phones.
 class ChartWidget extends StatefulWidget {
   const ChartWidget({super.key});
 
@@ -13,41 +17,36 @@ class ChartWidget extends StatefulWidget {
 }
 
 class _ChartWidgetState extends State<ChartWidget> {
-  List<Color> gradientColors = [
-    const Color(0xFF00A08D),
-    const Color(0x80FFFFFF),
-  ];
-
-  bool showAvg = false;
-
 
   @override
   Widget build(BuildContext context) {
-    return Stack(children:[
-      Positioned(left: 0,right: 0, child: AspectRatio(
-        aspectRatio: 1.95,
-        child: DecoratedBox(
-          decoration: const BoxDecoration(borderRadius: BorderRadius.all(Radius.circular(18))),
-          child: Padding(
-            padding: const EdgeInsets.only(right: 18, left: 12, top: 24, bottom: 12,),
-            child: GetBuilder<TripController>(builder: (tripController) => LineChart(mainData(
-              tripController.earningChartList, tripController.maxValue,
-            ))),
-          ),
-        ),
-      )),
-    ]);
+    final ProfileTokens t = ProfileTokens.of(context);
+
+    return LayoutBuilder(builder: (context, constraints) {
+      /// room for the amounts on the left: 65 on a roomy chart, less on a narrow one
+      final double leftSpace = (constraints.maxWidth * 0.17).clamp(44.0, 65.0);
+
+      final Widget chart = Padding(
+        padding: const EdgeInsets.only(right: 18, left: 8, top: 24, bottom: 12),
+        child: GetBuilder<TripController>(builder: (tripController) => LineChart(mainData(
+          t, tripController.earningChartList, tripController.maxValue, leftSpace,
+        ))),
+      );
+
+      return constraints.hasBoundedHeight ? SizedBox(width: constraints.maxWidth, height: constraints.maxHeight, child: chart)
+          : AspectRatio(aspectRatio: 1.95, child: chart);
+    });
   }
 
-  Widget bottomTitleWidgets(double value, TitleMeta meta) {
+  Widget bottomTitleWidgets(ProfileTokens t, double value, TitleMeta meta) {
     final bool isToday = Get.find<TripController>().selectedOverview == 'today';
-    const style = TextStyle(color: Color(0xff68737d), fontWeight: FontWeight.normal, fontSize: 10);
+    final TextStyle style = robotoRegular.copyWith(color: t.textMuted, fontSize: 10);
 
     Widget text;
 
     switch (value.toInt()) {
       case 0:
-        text = const Text('', style: style);
+        text = Text('', style: style);
         break;
       case 1:
         text =  Text(isToday ? '6am' : 'Sun', style: style);
@@ -72,14 +71,14 @@ class _ChartWidgetState extends State<ChartWidget> {
         break;
 
       default:
-        text = const Text('', style: style);
+        text = Text('', style: style);
         break;
     }
 
     return SideTitleWidget(axisSide: meta.axisSide, child: text);
   }
 
-  Widget leftTitleWidgets(double value, TitleMeta meta) {
+  Widget leftTitleWidgets(ProfileTokens t, double value, TitleMeta meta) {
 
     String value = meta.formattedValue;
 
@@ -94,79 +93,86 @@ class _ChartWidgetState extends State<ChartWidget> {
 
     }
 
-
-    return SideTitleWidget(axisSide: meta.axisSide, child: Text(value, style: robotoRegular.copyWith(fontSize: 10,fontWeight: FontWeight.normal,color: Color(0xff68737d))));
+    // the amount shrinks instead of being cut when the room on the left is small
+    return SideTitleWidget(axisSide: meta.axisSide, child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(value, textDirection: TextDirection.ltr, style: robotoRegular.copyWith(fontSize: 10, color: t.textMuted)),
+    ));
 
   }
 
 
 
 
-  LineChartData mainData(List<FlSpot>? spots, double maxValue) {
+  LineChartData mainData(ProfileTokens t, List<FlSpot>? spots, double maxValue, double leftSpace) {
     return LineChartData(
-      lineTouchData: lineTouchData,
-      gridData: gridData,
-      titlesData: titlesData(maxValue),
+      lineTouchData: lineTouchData(t),
+      gridData: gridData(t),
+      titlesData: titlesData(t, maxValue, leftSpace),
       borderData: borderData,
       minX: 0,
       maxX: 8,
       minY: 0,
-      maxY: maxValue,
-      lineBarsData: lineBarsData(spots),
+      maxY: maxValue > 0 ? maxValue : 1,
+      lineBarsData: lineBarsData(t, spots),
     );
   }
 
-  LineTouchData get lineTouchData => LineTouchData(
+  /// a small dark tooltip with the amount in white (the same in light and dark theme)
+  LineTouchData lineTouchData(ProfileTokens t) => LineTouchData(
     handleBuiltInTouches: true,
     touchTooltipData: LineTouchTooltipData(
-        getTooltipColor: (touchedSpot) => Theme.of(Get.context!).primaryColor.withValues(alpha: 0.05),
+        getTooltipColor: (touchedSpot) => t.dark ? const Color(0xFF2C3A32) : const Color(0xFF14201A),
+        tooltipRoundedRadius: 10,
+        fitInsideHorizontally: true,
+        tooltipPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         getTooltipItems: (List<LineBarSpot> touchedSpots){
           return touchedSpots.map((spot){
-            return LineTooltipItem(PriceConverterHelper.convertPrice(spot.y), robotoRegular);
+            return LineTooltipItem(PriceConverterHelper.convertPrice(spot.y), robotoBold.copyWith(fontSize: 12.5, color: Colors.white));
           }).toList();
         }
     ),
   );
 
-  FlGridData get gridData => FlGridData(
+  /// light dashed guide lines across the chart
+  FlGridData gridData(ProfileTokens t) => FlGridData(
     show: true,
-    drawVerticalLine: true,
-    horizontalInterval: 1,
-    verticalInterval: 1,
+    drawVerticalLine: false,
+    drawHorizontalLine: true,
     getDrawingHorizontalLine: (value) {
-      return const FlLine(color: Color(0xff37434d), strokeWidth: 0);
-    },
-    getDrawingVerticalLine: (value) {
-      return const FlLine(color: Color(0xff37434d), strokeWidth: 0);
+      return FlLine(color: t.divider, strokeWidth: 1, dashArray: const [5, 4]);
     },
   );
 
-  FlTitlesData titlesData(double maxValue) => FlTitlesData(
+  FlTitlesData titlesData(ProfileTokens t, double maxValue, double leftSpace) => FlTitlesData(
       show: true,
       rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false),),
       topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
       bottomTitles: AxisTitles(sideTitles: SideTitles(
-        showTitles: true, reservedSize: 30, interval: 1, getTitlesWidget: bottomTitleWidgets,
+        showTitles: true, reservedSize: 30, interval: 1, getTitlesWidget: (double value, TitleMeta meta) => bottomTitleWidgets(t, value, meta),
       )),
       leftTitles: AxisTitles(sideTitles: SideTitles(
-        showTitles: true, getTitlesWidget: leftTitleWidgets,
-        reservedSize: 65, interval: maxValue / 5 <= 0 ? 1 : maxValue / 5,
+        showTitles: true, getTitlesWidget: (double value, TitleMeta meta) => leftTitleWidgets(t, value, meta),
+        reservedSize: leftSpace, interval: maxValue / 5 <= 0 ? 1 : maxValue / 5,
       ))
   );
 
   FlBorderData get borderData => FlBorderData(show: false);
 
-  List<LineChartBarData> lineBarsData(List<FlSpot>? spots) => [
+  List<LineChartBarData> lineBarsData(ProfileTokens t, List<FlSpot>? spots) => [
     LineChartBarData(
       spots: spots??[],
       isCurved: true,
-      barWidth: 1,
+      barWidth: 2.5,
       isStrokeCapRound: true,
-      color: Theme.of(context).primaryColor.withValues(alpha: 0.50),
-      dotData: const FlDotData(show: true,),
+      color: t.brand,
+      dotData: FlDotData(
+        show: true,
+        getDotPainter: (spot, percent, barData, index) => FlDotCirclePainter(radius: 3, color: t.brand, strokeWidth: 1.5, strokeColor: t.card),
+      ),
       belowBarData: BarAreaData(show: true,
         gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-            colors: gradientColors.map((color) => color.withValues(alpha: 0.20)).toList()),
+            colors: [t.brand.withValues(alpha: 0.28), t.brand.withValues(alpha: 0.0)]),
       ),
     ),
   ];

@@ -1,74 +1,80 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:sixam_mart_delivery/common/widgets/custom_button_widget.dart';
+import 'package:sixam_mart_delivery/common/widgets/flow_widgets.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/features/profile/controllers/profile_controller.dart';
 import 'package:sixam_mart_delivery/helper/price_converter_helper.dart';
 import 'package:sixam_mart_delivery/helper/route_helper.dart';
-import 'package:sixam_mart_delivery/util/color_resources.dart';
 import 'package:sixam_mart_delivery/util/dimensions.dart';
 import 'package:sixam_mart_delivery/util/images.dart';
 import 'package:sixam_mart_delivery/util/styles.dart';
 
+/// "Cash in your hand": a white card with the money icon, the amount, a red "limit exceeded" pill when he is over the limit,
+/// and (when he can pay) a full-width green "Pay now" button.
 class CashInHandCardWidget extends StatelessWidget {
   final ProfileController profileController;
   const CashInHandCardWidget({super.key, required this.profileController});
 
   @override
   Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
 
     bool isPayable = profileController.profileModel != null && profileController.profileModel?.showPayNowButton == true;
 
-    return Container(
-      width: MediaQuery.of(context).size.width,
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(Dimensions.radiusDefault),
-        border: Border.all(color: Theme.of(context).disabledColor, width: 0.2),
-        boxShadow: [BoxShadow(color: Get.isDarkMode ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.05), blurRadius: 20, spreadRadius: 0, offset: const Offset(0, 5))],
+    bool limitExceeded = (profileController.profileModel!.dmMaxMyAccount != null) && (profileController.profileModel!.dmMaxMyAccount! > 0)
+        && (profileController.profileModel!.cashInHands! > profileController.profileModel!.dmMaxMyAccount!);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Dimensions.paddingSizeLarge),
+      child: FlowCard(
+        padding: const EdgeInsets.all(Dimensions.paddingSizeDefault + 1),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+
+          Row(children: [
+
+            Container(
+              height: 56, width: 56,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: t.tileBg, borderRadius: BorderRadius.circular(18), border: Border.all(color: t.tileBorder)),
+              child: Image.asset(Images.payMoney, fit: BoxFit.contain),
+            ),
+            const SizedBox(width: Dimensions.paddingSizeDefault),
+
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+
+                Text('cash_in_your_hand'.tr, maxLines: 2, overflow: TextOverflow.ellipsis, style: robotoRegular.copyWith(fontSize: 13.5, height: 1.25, color: t.textMuted)),
+                const SizedBox(height: 2),
+
+                SizedBox(
+                  width: double.infinity,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      PriceConverterHelper.convertPrice(profileController.profileModel!.cashInHands),
+                      maxLines: 1, textDirection: TextDirection.ltr,
+                      style: robotoBold.copyWith(fontSize: 26, height: 1.2, color: t.text),
+                    ),
+                  ),
+                ),
+
+                if(limitExceeded) ...[
+                  const SizedBox(height: 6),
+                  FlowPill(label: 'limit_exceeded'.tr, tone: FlowTone.red),
+                ],
+
+              ]),
+            ),
+
+          ]),
+
+          if(isPayable) ...[
+            const SizedBox(height: Dimensions.paddingSizeDefault),
+            FlowButton(label: 'pay_now'.tr, onPressed: () => Get.toNamed(RouteHelper.getMyAccountRoute())),
+          ],
+
+        ]),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeDefault, vertical: Dimensions.paddingSizeLarge),
-      margin: EdgeInsets.only(bottom: Dimensions.paddingSizeLarge, left: Dimensions.paddingSizeDefault, right: Dimensions.paddingSizeDefault),
-
-      child: Column(children: [
-
-        Container(
-          decoration: BoxDecoration(
-            color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(50),
-          ),
-          padding: const EdgeInsets.all(10),
-          child: Image.asset(Images.payMoney, height: 40,),
-        ),
-        const SizedBox(height: Dimensions.paddingSizeSmall),
-
-        Text(
-          PriceConverterHelper.convertPrice(profileController.profileModel!.cashInHands),
-          style: robotoBold.copyWith(fontSize: Dimensions.fontSizeOverLarge),
-        ),
-        const SizedBox(height: Dimensions.paddingSizeSmall),
-
-        RichText(
-          text: TextSpan(
-            children: [
-              TextSpan(text: 'cash_in_your_hand'.tr, style: robotoRegular.copyWith(color: Theme.of(context).textTheme.bodyLarge!.color!.withValues(alpha: 0.8))),
-
-              if((profileController.profileModel!.dmMaxMyAccount != null) && (profileController.profileModel!.dmMaxMyAccount! > 0) && (profileController.profileModel!.cashInHands! > profileController.profileModel!.dmMaxMyAccount!))
-                TextSpan(text: ' (${'limit_exceeded'.tr})', style: robotoRegular.copyWith(color: ColorResources.red, fontSize: Dimensions.fontSizeSmall - 2)),
-            ],
-          ),
-        ),
-        const SizedBox(height: Dimensions.paddingSizeLarge),
-
-        if(isPayable) CustomButtonWidget(
-          width: 90, height: 40,
-          isBold: false,
-          fontSize: Dimensions.fontSizeDefault,
-          buttonText: 'pay_now'.tr,
-          backgroundColor: Theme.of(context).primaryColor,
-          onPressed: () => Get.toNamed(RouteHelper.getMyAccountRoute()),
-        ),
-
-      ]),
     );
   }
 }

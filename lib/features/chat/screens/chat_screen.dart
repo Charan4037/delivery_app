@@ -1,12 +1,13 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:flutter/foundation.dart' as foundation;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/features/auth/controllers/auth_controller.dart';
 import 'package:sixam_mart_delivery/features/chat/controllers/chat_controller.dart';
-import 'package:sixam_mart_delivery/features/language/controllers/language_controller.dart';
 import 'package:sixam_mart_delivery/features/notification/domain/models/notification_body_model.dart';
 import 'package:sixam_mart_delivery/features/chat/domain/models/conversation_model.dart';
 import 'package:sixam_mart_delivery/features/splash/controllers/splash_controller.dart';
@@ -36,6 +37,9 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen> {
+  /// Widest the chat gets (centred on tablets and the web build).
+  static const double _maxContentWidth = 760;
+
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _inputMessageController = TextEditingController();
   late bool _isLoggedIn;
@@ -66,6 +70,8 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
+
     return GetBuilder<ChatController>(builder: (chatController) {
 
       // String? baseUrl = '';
@@ -78,6 +84,10 @@ class _ChatScreenState extends State<ChatScreen> {
       bool showFaq = chatController.showFaqQuestions &&  chatController.messageModel != null
           && Get.find<SplashController>().configModel!.riderFaqs != null && Get.find<SplashController>().configModel!.riderFaqs!.isNotEmpty;
 
+      final String receiverName = chatController.messageModel != null ? '${chatController.messageModel!.conversation!.receiver!.fName ?? ''}'
+          ' ${chatController.messageModel!.conversation!.receiver!.lName ?? ''}' : 'receiver_name'.tr;
+      final String receiverPhone = chatController.messageModel != null ? chatController.messageModel!.conversation!.receiver!.phone ?? widget.user?.phone??'' : '';
+
       return PopScope(
         canPop: true,
         onPopInvokedWithResult: (didPop, result) async{
@@ -88,426 +98,230 @@ class _ChatScreenState extends State<ChatScreen> {
           }
         },
         child: Scaffold(
+          backgroundColor: t.page,
+
+          /// the other person: round picture, name and phone
           appBar: AppBar(
-            leading: GestureDetector(onTap: () {
-              if(widget.fromNotification){
-                Get.offAllNamed(RouteHelper.getInitialRoute());
-              }else{
-                Get.back();
-              }
-            },
-              child: const Icon(Icons.arrow_back_ios_rounded),
+            leading: IconButton(
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+              icon: Icon(Icons.arrow_back_ios_new_rounded, size: 20, color: t.text),
+              onPressed: () {
+                if(widget.fromNotification){
+                  Get.offAllNamed(RouteHelper.getInitialRoute());
+                }else{
+                  Get.back();
+                }
+              },
             ),
+            titleSpacing: 0,
             title: Row(children: [
-              Container(width: 40, height: 40, alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(50),
-                  border: Border.all(width: 2,color: Theme.of(context).cardColor),
-                  color: Theme.of(context).cardColor,
-                ),
+              Container(
+                width: 42, height: 42, padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: t.tileBorder, width: 1.2)),
                 child: ClipOval(child: CustomImageWidget(
                   image: '${chatController.messageModel != null ? chatController.messageModel!.conversation!.receiver!.imageFullUrl : ''}',
-                  fit: BoxFit.cover, height: 40, width: 40,
+                  fit: BoxFit.cover, height: 38, width: 38,
                 )),
               ),
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const SizedBox(width: 10),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text(
-                  chatController.messageModel != null ? '${chatController.messageModel!.conversation!.receiver!.fName ?? ''}'
-                      ' ${chatController.messageModel!.conversation!.receiver!.lName ?? ''}' : 'receiver_name'.tr,
-                  style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeLarge),
+                  receiverName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: robotoBold.copyWith(fontSize: 16.5, height: 1.2, color: t.text),
                 ),
-                Text(
-                  chatController.messageModel != null ? chatController.messageModel!.conversation!.receiver!.phone ?? widget.user?.phone??'' : '',
-                  style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeSmall, color: Theme.of(context).disabledColor),
+                if(receiverPhone.isNotEmpty) Text(
+                  receiverPhone, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: robotoRegular.copyWith(fontSize: 12.5, color: t.textMuted),
                 ),
-              ]),
+              ])),
             ]),
-            backgroundColor: Theme.of(context).cardColor,
-            surfaceTintColor: Theme.of(context).cardColor,
-            shadowColor: Theme.of(context).disabledColor.withValues(alpha: 0.5),
-            elevation: 2,
+            backgroundColor: t.card,
+            surfaceTintColor: Colors.transparent,
+            shape: Border(bottom: BorderSide(color: t.cardBorder)),
+            scrolledUnderElevation: 0,
+            elevation: 0,
           ),
 
           body: _isLoggedIn ? SafeArea(
             child: Center(
-              child: SizedBox(
-                width: MediaQuery.of(context).size.width,
-                child: Stack(
-                  children: [
-                    Column(children: [
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: _maxContentWidth),
+                child: LayoutBuilder(builder: (context, box) {
+                  /// On a short screen (landscape, keyboard open) the writing area may take half of what is left and scrolls inside.
+                  final double composerMaxHeight = math.max(120, box.maxHeight * 0.55);
 
-                      Expanded(child: chatController.messageModel != null ? chatController.messageModel!.messages!.isNotEmpty ? PaginatedListViewWidget(
-                        scrollController: _scrollController,
-                        totalSize: chatController.messageModel?.totalSize,
-                        offset: chatController.messageModel?.offset,
-                        showLoadingInUpper: true,
-                        onPaginate: (int? offset) async => await chatController.getMessages(
-                          offset!, widget.notificationBody!, widget.user, widget.conversationId,
-                        ),
-                        productView: Expanded(
-                          child: ListView.builder(
-                            controller: _scrollController,
-                            physics: ClampingScrollPhysics(),
-                            //shrinkWrap: true,
-                            reverse: true,
-                            itemCount: chatController.messageModel!.messages!.length + (showFaq ? 1 : 0),
-                            itemBuilder: (context, index) {
-                              // index 0 in a reversed list appears at the bottom (above the input bar)
-                              if (showFaq && index == 0) {
-                                return Padding(
-                                  padding: Get.find<LocalizationController>().isLtr
-                                      ? EdgeInsets.only(right: Dimensions.paddingSizeDefault, left: Dimensions.paddingSizeSmall)
-                                      : EdgeInsets.only(right: Dimensions.paddingSizeSmall, left: Dimensions.paddingSizeDefault),
-                                  child: Container(
-                                    margin: EdgeInsets.only(bottom: Dimensions.paddingSizeDefault, top: Dimensions.paddingSizeExtraSmall),
-                                    decoration: BoxDecoration(
-                                      color: Theme.of(context).cardColor,
-                                      borderRadius: BorderRadius.all(Radius.circular(Dimensions.paddingSizeSmall)),
-                                      boxShadow: [BoxShadow(
-                                        color: Theme.of(context).disabledColor.withValues(alpha: 0.1),
-                                        spreadRadius: 2,
-                                        blurRadius: 1,
-                                      )],
-                                    ),
-                                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                                      const SizedBox(height: Dimensions.paddingSizeExtraSmall),
-                                      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                                        Padding(
-                                          padding: const EdgeInsets.symmetric(horizontal: 15.0),
-                                          child: Text('faqs'.tr, style: robotoMedium),
-                                        ),
-                                        InkWell(
-                                          onTap: () {
-                                            chatController.updateShowFaq(false, isUpdate: true);
-                                          },
-                                          child: const Padding(
-                                            padding: EdgeInsets.all(5.0),
-                                            child: Icon(Icons.cancel_outlined, size: 20),
-                                          ),
-                                        ),
-                                      ]),
-                                      ListView.separated(
-                                        itemCount: Get.find<SplashController>().configModel?.riderFaqs?.length ?? 0,
-                                        shrinkWrap: true,
-                                        physics: const NeverScrollableScrollPhysics(),
-                                        padding: EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeDefault, vertical: 15),
-                                        itemBuilder: (context, faqIndex) {
-                                          return InkWell(
-                                            onTap: () {
-                                              chatController.sendMessage(
-                                                message: Get.find<SplashController>().configModel?.riderFaqs?[faqIndex].id?.toString() ?? '',
-                                                notificationBody: null,
-                                                conversationId: null,
-                                                fromFaq: true,
-                                              );
-                                              chatController.updateShowFaq(false, isUpdate: true);
-                                            },
-                                            child: Container(
-                                              padding: EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeDefault, vertical: Dimensions.paddingSizeSmall),
-                                              decoration: BoxDecoration(
-                                                border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
-                                                borderRadius: BorderRadius.all(Radius.circular(Dimensions.paddingSizeSmall)),
-                                              ),
-                                              child: Text(Get.find<SplashController>().configModel?.riderFaqs?[faqIndex].question ?? ''),
-                                            ),
-                                          );
-                                        },
-                                        separatorBuilder: (context, index) {
-                                          return const SizedBox(height: Dimensions.paddingSizeSmall);
-                                        },
-                                      ),
-                                    ]),
-                                  ),
-                                );
-                              }
-                              final messageIndex = showFaq ? index - 1 : index;
-                              return MessageBubbleWidget(
-                                previousMessage: messageIndex == 0 ? null : chatController.messageModel?.messages?.elementAt(messageIndex-1),
-                                message: chatController.messageModel!.messages![messageIndex],
-                                nextMessage: messageIndex == (chatController.messageModel!.messages!.length - 1) ? null : chatController.messageModel?.messages?.elementAt(messageIndex+1),
-                                user: chatController.messageModel!.conversation!.receiver,
-                                sender: chatController.messageModel!.conversation!.sender,
-                                userType: widget.notificationBody!.adminId != null ? AppConstants.admin : widget.notificationBody!.customerId != null || (widget.notificationBody!.conversationId != null && widget.notificationBody!.type == 'user')
-                                    ? AppConstants.user : AppConstants.vendor,
-                              );
-                            },
-                          ),
-                        ),
-                      ) : showFaq ? ListView.builder(
+                  return Column(children: [
+
+                    Expanded(child: chatController.messageModel != null ? chatController.messageModel!.messages!.isNotEmpty ? PaginatedListViewWidget(
+                      scrollController: _scrollController,
+                      totalSize: chatController.messageModel?.totalSize,
+                      offset: chatController.messageModel?.offset,
+                      showLoadingInUpper: true,
+                      onPaginate: (int? offset) async => await chatController.getMessages(
+                        offset!, widget.notificationBody!, widget.user, widget.conversationId,
+                      ),
+                      productView: Expanded(
+                        child: ListView.builder(
                           controller: _scrollController,
-                          reverse: true,
                           physics: const ClampingScrollPhysics(),
-                          itemCount: 1,
+                          padding: const EdgeInsets.only(top: 8, bottom: 8),
+                          //shrinkWrap: true,
+                          reverse: true,
+                          itemCount: chatController.messageModel!.messages!.length + (showFaq ? 1 : 0),
                           itemBuilder: (context, index) {
-                            return Padding(
-                              padding: Get.find<LocalizationController>().isLtr
-                                  ? EdgeInsets.only(right: Dimensions.paddingSizeDefault, left: Dimensions.paddingSizeSmall)
-                                  : EdgeInsets.only(right: Dimensions.paddingSizeSmall, left: Dimensions.paddingSizeDefault),
-                              child: Container(
-                                margin: EdgeInsets.only(bottom: Dimensions.paddingSizeDefault, top: Dimensions.paddingSizeExtraSmall),
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context).cardColor,
-                                  borderRadius: BorderRadius.all(Radius.circular(Dimensions.paddingSizeSmall)),
-                                  boxShadow: [BoxShadow(
-                                    color: Theme.of(context).disabledColor.withValues(alpha: 0.1),
-                                    spreadRadius: 2,
-                                    blurRadius: 1,
-                                  )],
-                                ),
-                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                                  const SizedBox(height: Dimensions.paddingSizeExtraSmall),
-                                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 15.0),
-                                      child: Text('faqs'.tr, style: robotoMedium),
-                                    ),
-                                    InkWell(
-                                      onTap: () {
-                                        chatController.updateShowFaq(false, isUpdate: true);
-                                      },
-                                      child: const Padding(
-                                        padding: EdgeInsets.all(5.0),
-                                        child: Icon(Icons.cancel_outlined, size: 20),
-                                      ),
-                                    ),
-                                  ]),
-                                  ListView.separated(
-                                    itemCount: Get.find<SplashController>().configModel?.riderFaqs?.length ?? 0,
-                                    shrinkWrap: true,
-                                    physics: const NeverScrollableScrollPhysics(),
-                                    padding: EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeDefault, vertical: 15),
-                                    itemBuilder: (context, faqIndex) {
-                                      return InkWell(
-                                        onTap: () {
-                                          chatController.sendMessage(
-                                            message: Get.find<SplashController>().configModel?.riderFaqs?[faqIndex].id?.toString() ?? '',
-                                            notificationBody: null,
-                                            conversationId: null,
-                                            fromFaq: true,
-                                          );
-                                          chatController.updateShowFaq(false, isUpdate: true);
-                                        },
-                                        child: Container(
-                                          padding: EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeDefault, vertical: Dimensions.paddingSizeSmall),
-                                          decoration: BoxDecoration(
-                                            border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
-                                            borderRadius: BorderRadius.all(Radius.circular(Dimensions.paddingSizeSmall)),
-                                          ),
-                                          child: Text(Get.find<SplashController>().configModel?.riderFaqs?[faqIndex].question ?? ''),
-                                        ),
-                                      );
-                                    },
-                                    separatorBuilder: (context, index) {
-                                      return const SizedBox(height: Dimensions.paddingSizeSmall);
-                                    },
-                                  ),
-                                ]),
-                              ),
+                            // index 0 in a reversed list appears at the bottom (above the input bar)
+                            if (showFaq && index == 0) {
+                              return _FaqCard(chatController: chatController);
+                            }
+                            final messageIndex = showFaq ? index - 1 : index;
+                            return MessageBubbleWidget(
+                              previousMessage: messageIndex == 0 ? null : chatController.messageModel?.messages?.elementAt(messageIndex-1),
+                              message: chatController.messageModel!.messages![messageIndex],
+                              nextMessage: messageIndex == (chatController.messageModel!.messages!.length - 1) ? null : chatController.messageModel?.messages?.elementAt(messageIndex+1),
+                              user: chatController.messageModel!.conversation!.receiver,
+                              sender: chatController.messageModel!.conversation!.sender,
+                              userType: widget.notificationBody!.adminId != null ? AppConstants.admin : widget.notificationBody!.customerId != null || (widget.notificationBody!.conversationId != null && widget.notificationBody!.type == 'user')
+                                  ? AppConstants.user : AppConstants.vendor,
                             );
                           },
-                        ) : const SizedBox() : const Center(child: CircularProgressIndicator())),
-                      (chatController.messageModel != null && (chatController.messageModel!.status! || chatController.messageModel!.messages!.isEmpty)) ? Container(
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).disabledColor.withValues(alpha: 0.1),
                         ),
-                        margin: EdgeInsets.zero,
-                        padding: EdgeInsets.all(Dimensions.paddingSizeSmall),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      ),
+                    ) : showFaq ? ListView.builder(
+                        controller: _scrollController,
+                        reverse: true,
+                        physics: const ClampingScrollPhysics(),
+                        itemCount: 1,
+                        itemBuilder: (context, index) {
+                          return _FaqCard(chatController: chatController);
+                        },
+                      ) : const SizedBox() : const Center(child: CircularProgressIndicator())),
 
-                          // Images Preview
-                          chatController.chatImage!.isNotEmpty ? SizedBox(height: 100,
-                            child: ListView.builder(
-                              scrollDirection: Axis.horizontal,
-                              shrinkWrap: true,
-                              itemCount: chatController.chatImage!.length,
-                              itemBuilder: (BuildContext context, index){
-                                return  chatController.chatImage!.isNotEmpty ? Padding(
-                                  padding: const EdgeInsets.all(8.0),
-                                  child: Stack(children: [
+                    (chatController.messageModel != null && (chatController.messageModel!.status! || chatController.messageModel!.messages!.isEmpty)) ? ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: composerMaxHeight),
+                      child: Container(
+                        decoration: BoxDecoration(color: t.card, border: Border(top: BorderSide(color: t.cardBorder))),
+                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                        child: SingleChildScrollView(
+                          reverse: true,
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
 
-                                    Container(width: 100, height: 100,
-                                      decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.all(Radius.circular(20))),
-                                      child: ClipRRect(
-                                        borderRadius: const BorderRadius.all(Radius.circular(Dimensions.paddingSizeDefault)),
-                                        child: ResponsiveHelper.isWeb() ? Image.network(
-                                          chatController.chatImage![index].path, width: 100, height: 100, fit: BoxFit.cover,
-                                        ) : Image.file(
-                                          File(chatController.chatImage![index].path), width: 100, height: 100, fit: BoxFit.cover,
-                                        ),
-                                      ),
-                                    ),
+                            // Images Preview
+                            chatController.chatImage!.isNotEmpty ? SizedBox(height: 92,
+                              child: ListView.builder(
+                                scrollDirection: Axis.horizontal,
+                                shrinkWrap: true,
+                                itemCount: chatController.chatImage!.length,
+                                itemBuilder: (BuildContext context, index){
+                                  return  chatController.chatImage!.isNotEmpty ? Padding(
+                                    padding: const EdgeInsets.fromLTRB(0, 6, 10, 6),
+                                    child: Stack(clipBehavior: Clip.none, children: [
 
-                                    Positioned(top:0, right:0,
-                                      child: InkWell(
-                                        onTap : () => chatController.removeImage(index),
-                                        child: Container(
-                                          decoration: const BoxDecoration(
-                                            color: Colors.white,
-                                            borderRadius: BorderRadius.all(Radius.circular(Dimensions.paddingSizeDefault)),
+                                      Container(width: 80, height: 80,
+                                        decoration: BoxDecoration(color: t.neutralTileBg, borderRadius: const BorderRadius.all(Radius.circular(16)), border: Border.all(color: t.cardBorder)),
+                                        child: ClipRRect(
+                                          borderRadius: const BorderRadius.all(Radius.circular(16)),
+                                          child: ResponsiveHelper.isWeb() ? Image.network(
+                                            chatController.chatImage![index].path, width: 80, height: 80, fit: BoxFit.cover,
+                                          ) : Image.file(
+                                            File(chatController.chatImage![index].path), width: 80, height: 80, fit: BoxFit.cover,
                                           ),
-                                          child: const Padding(
-                                            padding: EdgeInsets.all(4.0),
-                                            child: Icon(Icons.clear, color: Colors.red, size: 15),
-                                          ),
                                         ),
                                       ),
-                                    )],
-                                  ),
-                                ) : const SizedBox();
-                              },
-                            ),
-                          ) : const SizedBox(),
 
-                          // Video Preview
-                          (chatController.pickedVideoFile != null || chatController.pickedWebVideoFile != null) ? Container(
-                            height: 60,
-                            margin: const EdgeInsets.only(top: 8),
-                            child: Stack(clipBehavior: Clip.none, children: [
-                              Container(
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context).cardColor,
-                                  borderRadius: const BorderRadius.all(Radius.circular(8)),
-                                ),
-                                padding: const EdgeInsets.all(Dimensions.paddingSizeExtraSmall),
-                                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                  Icon(Icons.video_library, size: 28, color: Theme.of(context).disabledColor.withValues(alpha: 0.5)),
-                                  const SizedBox(width: Dimensions.paddingSizeExtraSmall),
-                                  Text(
-                                    chatController.pickedVideoFile!.name.length > 15 ? '${chatController.pickedVideoFile!.name.substring(0, 15)}...' : chatController.pickedVideoFile!.name,
-                                    style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeSmall),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(width: Dimensions.paddingSizeExtraSmall),
-                                  if(chatController.videoSize > 0)
-                                    Text(
-                                      '${chatController.videoSize.toStringAsFixed(2)} MB',
-                                      style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeExtraSmall, color: Theme.of(context).hintColor),
-                                    )
-                                ]),
+                                      Positioned(top: -6, right: -6,
+                                        child: _RemoveButton(onTap: () => chatController.removeImage(index)),
+                                      )],
+                                    ),
+                                  ) : const SizedBox();
+                                },
                               ),
-                              Positioned(top: -10, right: -10,
-                                child: InkWell(
-                                  onTap: () => chatController.pickVideoFile(true),
-                                  child: Container(
-                                    decoration: const BoxDecoration(
-                                      color: Colors.white,
-                                      borderRadius: BorderRadius.all(Radius.circular(Dimensions.paddingSizeDefault)),
-                                    ),
-                                    child: const Padding(
-                                      padding: EdgeInsets.all(4.0),
-                                      child: Icon(Icons.clear, color: Colors.red, size: 15),
-                                    ),
-                                  ),
-                                ),
+                            ) : const SizedBox(),
+
+                            // Video Preview
+                            (chatController.pickedVideoFile != null || chatController.pickedWebVideoFile != null) ? _AttachmentChip(
+                              icon: Icons.video_library_rounded,
+                              name: chatController.pickedVideoFile?.name ?? chatController.pickedWebVideoFile?.name ?? '',
+                              size: chatController.videoSize > 0 ? '${chatController.videoSize.toStringAsFixed(2)} MB' : '',
+                              onRemove: () => chatController.pickVideoFile(true),
+                            ) : const SizedBox(),
+
+                            // Files Preview
+                            (chatController.objFile!.isNotEmpty || chatController.objWebFile!.isNotEmpty) ? SizedBox(
+                              height: 66,
+                              child: ListView.builder(
+                                scrollDirection: Axis.horizontal,
+                                shrinkWrap: true,
+                                itemCount: ResponsiveHelper.isWeb() ? chatController.objWebFile?.length : chatController.objFile?.length,
+                                itemBuilder: (BuildContext context, index) {
+                                  String fileName = '';
+                                  if (ResponsiveHelper.isWeb()) {
+                                    fileName = chatController.objWebFile![index].name;
+                                  } else {
+                                    fileName = chatController.objFile![index].name;
+                                  }
+
+                                  return _AttachmentChip(
+                                    icon: fileName.endsWith('.pdf') ? Icons.picture_as_pdf_rounded : Icons.description_rounded,
+                                    name: fileName,
+                                    size: (chatController.fileSizeList.isNotEmpty && index < chatController.fileSizeList.length) ? '${chatController.fileSizeList[index].toStringAsFixed(2)} MB' : '',
+                                    onRemove: () => chatController.pickFile(true, index: index),
+                                    inList: true,
+                                  );
+                                },
                               ),
-                            ]),
-                          ) : const SizedBox(),
+                            ) : const SizedBox(),
 
-                          // Files Preview
-                          (chatController.objFile!.isNotEmpty || chatController.objWebFile!.isNotEmpty) ? Container(
-                            height: 60,
-                            margin: const EdgeInsets.only(top: 8),
-                            child: ListView.builder(
-                              scrollDirection: Axis.horizontal,
-                              shrinkWrap: true,
-                              itemCount: ResponsiveHelper.isWeb() ? chatController.objWebFile?.length : chatController.objFile?.length,
-                              itemBuilder: (BuildContext context, index) {
-                                String fileName = '';
-                                if (ResponsiveHelper.isWeb()) {
-                                  fileName = chatController.objWebFile![index].name;
-                                } else {
-                                  fileName = chatController.objFile![index].name;
-                                }
+                            (chatController.isLoading && chatController.chatImage!.isNotEmpty)
+                                ? Align(alignment: AlignmentDirectional.centerEnd, child: Padding(
+                              padding: const EdgeInsets.only(right: 4, left: 4, top: 4, bottom: 6),
+                              child: Text(
+                                '${'uploading'.tr} ${chatController.chatImage?.length} ${'images'.tr}',
+                                style: robotoMedium.copyWith(fontSize: 12.5, color: t.textMuted),
+                              ),
+                            )) : const SizedBox(),
 
-                                return Stack(clipBehavior: Clip.none, children: [
-                                  Container(
-                                    decoration: BoxDecoration(
-                                      color: Theme.of(context).cardColor,
-                                      borderRadius: const BorderRadius.all(Radius.circular(8)),
-                                    ),
-                                    padding: const EdgeInsets.all(Dimensions.paddingSizeExtraSmall),
-                                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                      Icon(
-                                        fileName.endsWith('.pdf') ? Icons.picture_as_pdf : Icons.description,
-                                        size: 28,
-                                        color: Theme.of(context).disabledColor.withValues(alpha: 0.5),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        fileName.length > 15 ? '${fileName.substring(0, 15)}...' : fileName,
-                                        style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeExtraSmall),
-                                        textAlign: TextAlign.center,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                      const SizedBox(width: Dimensions.paddingSizeExtraSmall),
-                                      if(chatController.fileSizeList.isNotEmpty && index < chatController.fileSizeList.length)
-                                        Text(
-                                          '${chatController.fileSizeList[index].toStringAsFixed(2)} MB',
-                                          style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeExtraSmall, color: Theme.of(context).hintColor),
-                                        ),
-                                    ]),
-                                  ),
-                                  Positioned(top: -10, right: -10,
-                                    child: InkWell(
-                                      onTap: () => chatController.pickFile(true, index: index),
-                                      child: Container(
-                                        decoration: const BoxDecoration(color: Colors.white,
-                                          borderRadius: BorderRadius.all(Radius.circular(Dimensions.paddingSizeDefault)),
-                                        ),
-                                        child: const Padding(padding: EdgeInsets.all(4.0), child: Icon(Icons.clear, color: Colors.red, size: 15)),
-                                      ),
-                                    ),
-                                  ),
-                                ]);
-                              },
-                            ),
-                          ) : const SizedBox(),
-
-                          (chatController.isLoading && chatController.chatImage!.isNotEmpty)
-                              ? Align(alignment: Alignment.centerRight, child: Padding(
-                            padding: const EdgeInsets.only(right: Dimensions.paddingSizeLarge, top: Dimensions.paddingSizeExtraSmall),
-                            child: Text(
-                              '${'uploading'.tr} ${chatController.chatImage?.length} ${'images'.tr}',
-                              style: robotoMedium.copyWith(color: Theme.of(context).hintColor),
-                            ),
-                          )) : const SizedBox(),
-
-                          Row(children: [
-                            Expanded(
-                              child: Container(
-                                height: 55,
+                            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                              Expanded(
+                                child: Container(
+                                  constraints: const BoxConstraints(minHeight: 48),
                                   decoration: BoxDecoration(
-                                    color: Theme.of(context).cardColor,
-                                    borderRadius: BorderRadius.circular(Dimensions.paddingSizeSmall),
-                                    border: Border.all(width: 1, color: Theme.of(context).disabledColor.withValues(alpha: 0.3)),
+                                    color: t.neutralTileBg,
+                                    borderRadius: BorderRadius.circular(24),
+                                    border: Border.all(color: t.neutralTileBorder),
                                   ),
-                                  child: Row(children: [
-                                    const SizedBox(width: Dimensions.paddingSizeDefault),
+                                  child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
                                     //Emoji
                                     InkWell(
+                                      customBorder: const CircleBorder(),
                                       onTap: () {
                                         _inputMessageFocus.unfocus();
                                         chatController.toggleEmojiPicker();
                                       },
-                                      child: Icon(Icons.emoji_emotions_outlined, color: Theme.of(context).hintColor, size: 30),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(10),
+                                        child: Icon(Icons.emoji_emotions_outlined, color: t.textMuted, size: 26),
+                                      ),
                                     ),
 
-                                    const SizedBox(width: Dimensions.paddingSizeDefault),
                                     // text editing button
                                     Expanded(
                                       child: TextField(
                                         inputFormatters: [LengthLimitingTextInputFormatter(Dimensions.messageInputLength)],
                                         controller: _inputMessageController,
                                         textCapitalization: TextCapitalization.sentences,
-                                        style: robotoRegular,
+                                        style: robotoRegular.copyWith(color: t.text),
                                         keyboardType: TextInputType.multiline,
-                                        maxLines: null,
+                                        minLines: 1,
+                                        maxLines: 4,
                                         decoration: InputDecoration(
                                           border: InputBorder.none,
+                                          enabledBorder: InputBorder.none,
+                                          focusedBorder: InputBorder.none,
+                                          filled: false,
+                                          isDense: true,
+                                          contentPadding: const EdgeInsets.symmetric(vertical: 12),
                                           hintText: 'type_here'.tr,
-                                          hintStyle: robotoRegular.copyWith(color: Theme.of(context).hintColor, fontSize: Dimensions.fontSizeLarge),
+                                          hintStyle: robotoRegular.copyWith(color: t.textMuted, fontSize: Dimensions.fontSizeDefault),
                                         ),
                                         onSubmitted: (String newText) {
                                           if(newText.trim().isNotEmpty && !Get.find<ChatController>().isSendButtonActive) {
@@ -528,15 +342,20 @@ class _ChatScreenState extends State<ChatScreen> {
 
                                     //pick image button
                                     InkWell(
+                                      customBorder: const CircleBorder(),
                                       onTap: () async {
                                         Get.find<ChatController>().pickImage(false);
                                       },
-                                      child: Image.asset(Images.image, width: 25, height: 25, color: Theme.of(context).hintColor),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(9),
+                                        child: Image.asset(Images.image, width: 24, height: 24, color: t.brandDark),
+                                      ),
                                     ),
 
                                     MenuAnchor(
                                       builder: (BuildContext context, MenuController controller, Widget? child) {
                                         return InkWell(
+                                          customBorder: const CircleBorder(),
                                           onTap: () async {
                                             FocusManager.instance.primaryFocus?.unfocus();
                                             _inputMessageFocus.unfocus();
@@ -548,8 +367,8 @@ class _ChatScreenState extends State<ChatScreen> {
                                             }
                                           },
                                           child: Padding(
-                                            padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeDefault, vertical: Dimensions.paddingSizeSmall),
-                                            child: CustomAssetImageWidget(image: Images.fileIcon, width: 25, height: 25, color: Theme.of(context).hintColor),
+                                            padding: const EdgeInsets.fromLTRB(9, 9, 12, 9),
+                                            child: CustomAssetImageWidget(image: Images.fileIcon, width: 24, height: 24, color: t.brandDark),
                                           ),
                                         );
                                       },
@@ -563,7 +382,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                         },
                                         child: Row(
                                           children: [
-                                            Icon(index == 0 ? Icons.file_copy_outlined : Icons.video_collection_outlined, size: 18, color: Theme.of(context).primaryColor),
+                                            Icon(index == 0 ? Icons.file_copy_outlined : Icons.video_collection_outlined, size: 18, color: t.brand),
                                             const SizedBox(width: Dimensions.paddingSizeSmall),
 
                                             Text(index == 0 ? 'pick_files'.tr : 'pick_video'.tr, style: robotoMedium),
@@ -575,16 +394,12 @@ class _ChatScreenState extends State<ChatScreen> {
 
                                   ]),
                                 ),
-                            ),
-                            SizedBox(width: Dimensions.paddingSizeDefault),
-                            Container(height: 55, width: 55,
-                              decoration: BoxDecoration(
-                                  color: Theme.of(context).cardColor,
-                                  borderRadius: BorderRadius.circular(Dimensions.paddingSizeSmall),
-                                border: Border.all(width: 1, color: Theme.of(context).primaryColor.withValues(alpha: 0.2))
                               ),
-                              child: GetBuilder<ChatController>(builder: (chatController) {
+                              const SizedBox(width: 8),
+
+                              GetBuilder<ChatController>(builder: (chatController) {
                                 return !chatController.isLoading ? InkWell(
+                                  customBorder: const CircleBorder(),
                                   onTap: () async {
                                     if(chatController.isSendButtonActive) {
                                       int totalAttachments = (chatController.chatImage?.length ?? 0) +
@@ -619,53 +434,200 @@ class _ChatScreenState extends State<ChatScreen> {
                                       showCustomSnackBar('write_somethings'.tr);
                                     }
                                   },
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeDefault),
+                                  child: Container(
+                                    height: 48, width: 48, alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: chatController.isSendButtonActive ? t.brand : t.neutralTileBg,
+                                      border: chatController.isSendButtonActive ? null : Border.all(color: t.neutralTileBorder),
+                                    ),
                                     child: Image.asset(
-                                      Images.send, width: 25, height: 25,
-                                      color: chatController.isSendButtonActive ? Theme.of(context).primaryColor : Theme.of(context).hintColor,
+                                      Images.send, width: 22, height: 22,
+                                      color: chatController.isSendButtonActive ? Colors.white : t.textMuted,
                                     ),
                                   ),
-                                ) : Padding(padding: EdgeInsets.all(Dimensions.paddingSizeSmall), child: const Center( child: CircularProgressIndicator())) ;
-                              })
-                            ),
-                          ]),
+                                ) : SizedBox(
+                                  height: 48, width: 48,
+                                  child: Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 3, color: t.brand))),
+                                );
+                              }),
+                            ]),
 
-                          if (chatController.isEmojiPickerVisible)
-                            SizedBox(
-                              height: 250,
-                              child: EmojiPicker(
-                                onEmojiSelected: (category, emoji) {
-                                  if (!chatController.isSendButtonActive) {
-                                    chatController.toggleSendButtonActivity();
-                                  }
-                                },
-                                textEditingController: _inputMessageController,
-                                config: Config(
-                                  checkPlatformCompatibility: true,
-                                  emojiViewConfig: EmojiViewConfig(
-                                    emojiSizeMax: 28 * (foundation.defaultTargetPlatform == TargetPlatform.iOS ?  1.20 :  1.0),
+                            if (chatController.isEmojiPickerVisible)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: SizedBox(
+                                  height: math.min(250, math.max(160, box.maxHeight * 0.4)),
+                                  child: EmojiPicker(
+                                    onEmojiSelected: (category, emoji) {
+                                      if (!chatController.isSendButtonActive) {
+                                        chatController.toggleSendButtonActivity();
+                                      }
+                                    },
+                                    textEditingController: _inputMessageController,
+                                    config: Config(
+                                      checkPlatformCompatibility: true,
+                                      emojiViewConfig: EmojiViewConfig(
+                                        backgroundColor: t.card,
+                                        emojiSizeMax: 28 * (foundation.defaultTargetPlatform == TargetPlatform.iOS ?  1.20 :  1.0),
+                                      ),
+                                      skinToneConfig: const SkinToneConfig(),
+                                      categoryViewConfig: CategoryViewConfig(backgroundColor: t.card, indicatorColor: t.brand, iconColorSelected: t.brand),
+                                      bottomActionBarConfig: BottomActionBarConfig(backgroundColor: t.card, buttonIconColor: t.textMuted),
+                                      searchViewConfig: SearchViewConfig(backgroundColor: t.card),
+                                    ),
                                   ),
-                                  skinToneConfig: const SkinToneConfig(),
-                                  categoryViewConfig: const CategoryViewConfig(),
-                                  bottomActionBarConfig: const BottomActionBarConfig(),
-                                  searchViewConfig: const SearchViewConfig(),
                                 ),
                               ),
-                            ),
-                        ]),
-                      ) : const SizedBox(),
-                    ]),
-
-
-                  ],
-                ),
+                          ]),
+                        ),
+                      ),
+                    ) : const SizedBox(),
+                  ]);
+                }),
               ),
             ),
           ) : const Center(child: Text('Not Login')),
         ),
       );
     }
+    );
+  }
+}
+
+/// The help questions a support chat starts with: a white card with the title and a close button, and one soft box per question.
+/// Tapping a question sends it and hides the card.
+class _FaqCard extends StatelessWidget {
+  final ChatController chatController;
+  const _FaqCard({required this.chatController});
+
+  @override
+  Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
+    final faqs = Get.find<SplashController>().configModel?.riderFaqs;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+      child: Container(
+        decoration: BoxDecoration(
+          color: t.card, borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: t.cardBorder), boxShadow: t.cardShadow,
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 16, end: 6, top: 6),
+            child: Row(children: [
+              Expanded(child: Text('faqs'.tr, style: robotoBold.copyWith(fontSize: 15.5, color: t.text))),
+              IconButton(
+                tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                onPressed: () => chatController.updateShowFaq(false, isUpdate: true),
+                icon: Icon(Icons.close_rounded, size: 20, color: t.textMuted),
+              ),
+            ]),
+          ),
+
+          ListView.separated(
+            itemCount: faqs?.length ?? 0,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+            itemBuilder: (context, faqIndex) {
+              return InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () {
+                  chatController.sendMessage(
+                    message: faqs?[faqIndex].id?.toString() ?? '',
+                    notificationBody: null,
+                    conversationId: null,
+                    fromFaq: true,
+                  );
+                  chatController.updateShowFaq(false, isUpdate: true);
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: t.tileBg, borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: t.tileBorder),
+                  ),
+                  child: Text(faqs?[faqIndex].question ?? '', style: robotoMedium.copyWith(fontSize: 14, height: 1.35, color: t.text)),
+                ),
+              );
+            },
+            separatorBuilder: (context, index) {
+              return const SizedBox(height: 8);
+            },
+          ),
+
+        ]),
+      ),
+    );
+  }
+}
+
+/// The small round "x" on the corner of a picture or file that is waiting to be sent.
+class _RemoveButton extends StatelessWidget {
+  final VoidCallback onTap;
+  const _RemoveButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
+
+    return InkWell(
+      onTap: onTap,
+      customBorder: const CircleBorder(),
+      child: Container(
+        height: 24, width: 24,
+        decoration: BoxDecoration(color: t.card, shape: BoxShape.circle, border: Border.all(color: t.cardBorder), boxShadow: t.cardShadow),
+        child: Icon(Icons.close_rounded, color: t.danger, size: 15),
+      ),
+    );
+  }
+}
+
+/// A file or video waiting to be sent: a soft chip with an icon, the (shortened) name, the size and the remove button.
+class _AttachmentChip extends StatelessWidget {
+  final IconData icon;
+  final String name;
+  final String size;
+  final VoidCallback onRemove;
+  /// Inside a sideways list: a fixed-width chip with a gap after it.
+  final bool inList;
+  const _AttachmentChip({required this.icon, required this.name, required this.size, required this.onRemove, this.inList = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
+
+    final Widget chip = Container(
+      constraints: BoxConstraints(maxWidth: inList ? 230 : double.infinity),
+      padding: const EdgeInsets.fromLTRB(10, 8, 14, 8),
+      decoration: BoxDecoration(color: t.neutralTileBg, borderRadius: BorderRadius.circular(14), border: Border.all(color: t.neutralTileBorder)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          height: 34, width: 34,
+          decoration: BoxDecoration(color: t.tileBg, borderRadius: BorderRadius.circular(10), border: Border.all(color: t.tileBorder)),
+          child: Icon(icon, size: 19, color: t.brandDark),
+        ),
+        const SizedBox(width: 10),
+        Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: robotoMedium.copyWith(fontSize: 13, color: t.text)),
+          if(size.isNotEmpty) Text(size, maxLines: 1, style: robotoRegular.copyWith(fontSize: 11.5, color: t.textMuted)),
+        ])),
+      ]),
+    );
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(0, 6, inList ? 12 : 0, 6),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        widthFactor: inList ? 1 : null,
+        child: Stack(clipBehavior: Clip.none, children: [
+          chip,
+          PositionedDirectional(top: -6, end: -6, child: _RemoveButton(onTap: onRemove)),
+        ]),
+      ),
     );
   }
 }

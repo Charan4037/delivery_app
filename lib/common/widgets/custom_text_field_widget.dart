@@ -1,5 +1,6 @@
 import 'package:country_code_picker/country_code_picker.dart';
 import 'package:sixam_mart_delivery/util/dimensions.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/util/styles.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -72,16 +73,18 @@ class CustomTextFieldWidgetState extends State<CustomTextFieldWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
+
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
 
-      widget.showTitle ? Text(widget.hintText, style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeSmall)) : const SizedBox(),
+      widget.showTitle ? Text(widget.hintText, style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeSmall, color: t.textMuted)) : const SizedBox(),
       SizedBox(height: widget.showTitle ? Dimensions.paddingSizeExtraSmall : 0),
 
       TextField(
         maxLines: widget.maxLines,
         controller: widget.controller,
         focusNode: widget.focusNode,
-        style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeLarge),
+        style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeLarge, color: t.text),
         textInputAction: widget.inputAction,
         keyboardType: widget.inputType,
         cursorColor: Theme.of(context).primaryColor,
@@ -91,28 +94,24 @@ class CustomTextFieldWidgetState extends State<CustomTextFieldWidget> {
         obscureText: widget.isPassword ? _obscureText : false,
         inputFormatters: widget.inputType == TextInputType.phone ? <TextInputFormatter>[FilteringTextInputFormatter.allow(RegExp('[0-9+]'))] : null,
         decoration: InputDecoration(
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(Dimensions.radiusDefault),
-            borderSide: BorderSide(style: widget.border ? BorderStyle.solid : BorderStyle.none, width: 0.3, color: Theme.of(context).disabledColor),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(Dimensions.radiusDefault),
-            borderSide: BorderSide(style: widget.border ? BorderStyle.solid : BorderStyle.none, width: 0.3, color: Theme.of(context).disabledColor),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(Dimensions.radiusDefault),
-            borderSide: BorderSide(style: widget.border ? BorderStyle.solid : BorderStyle.none, width: 1, color: Theme.of(context).disabledColor),
-          ),
+          border: _border(context, _lineColor(t), 1),
+          enabledBorder: _border(context, _lineColor(t), 1),
+          disabledBorder: _border(context, _lineColor(t).withValues(alpha: 0.6), 1),
+          focusedBorder: _border(context, widget.border ? t.brand : Colors.transparent, 1.6),
+          errorBorder: _border(context, Theme.of(context).colorScheme.error, 1),
+          focusedErrorBorder: _border(context, Theme.of(context).colorScheme.error, 1.6),
+          contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: widget.maxLines > 1 ? 14 : 15),
           isDense: true,
           hintText: widget.hintText,
-          fillColor: Theme.of(context).cardColor,
-          hintStyle: robotoRegular.copyWith(fontSize: Dimensions.fontSizeLarge, color: Theme.of(context).hintColor),
+          fillColor: widget.isEnabled ? t.card : Color.alphaBlend(Theme.of(context).disabledColor.withValues(alpha: 0.1), t.card),
+          hintStyle: robotoRegular.copyWith(fontSize: Dimensions.fontSizeLarge, color: t.dark ? Colors.white.withValues(alpha: 0.4) : Theme.of(context).hintColor),
           filled: true,
-          labelStyle : widget.showLabelText ? robotoRegular.copyWith(fontSize: Dimensions.fontSizeDefault, color: Theme.of(context).hintColor) : null,
+          labelStyle : widget.showLabelText ? robotoRegular.copyWith(fontSize: Dimensions.fontSizeDefault, color: t.textMuted) : null,
+          floatingLabelStyle: robotoMedium.copyWith(fontSize: Dimensions.fontSizeDefault, color: t.brand),
           label: widget.showLabelText ? Text.rich(TextSpan(children: [
             TextSpan(text: widget.labelText ?? '', style: robotoRegular.copyWith(
               fontSize: widget.labelTextSize ?? Dimensions.fontSizeDefault,
-              color: ((widget.focusNode?.hasFocus == true || widget.controller!.text.isNotEmpty ) &&  widget.isEnabled) ? Theme.of(context).textTheme.bodyLarge?.color :  Theme.of(context).hintColor.withValues(alpha: 0.7),
+              color: ((widget.focusNode?.hasFocus == true || (widget.controller?.text.isNotEmpty ?? false)) && widget.isEnabled) ? t.textSecondary : t.textMuted,
             )),
             if(widget.isRequired && widget.labelText != null)
               TextSpan(text : ' *', style: robotoRegular.copyWith(color: Theme.of(context).colorScheme.error, fontSize: Dimensions.fontSizeDefault)),
@@ -120,40 +119,34 @@ class CustomTextFieldWidgetState extends State<CustomTextFieldWidget> {
           prefixIcon: widget.isPhone ? SizedBox(width: 95, child: Row(children: [
             Container(
               width: 85, height: 50,
-              decoration: const BoxDecoration(
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(Dimensions.radiusSmall),
-                  bottomLeft: Radius.circular(Dimensions.radiusSmall),
-                ),
-              ),
               margin: const EdgeInsets.only(right: 0),
               padding: const EdgeInsets.only(left: 5),
               child: Center(
                 child: CodePickerWidget(
-                  backgroundColor: Theme.of(context).cardColor,
-                  dialogBackgroundColor: Theme.of(context).cardColor,
+                  backgroundColor: t.card,
+                  dialogBackgroundColor: t.card,
                   flagWidth: 25,
                   padding: EdgeInsets.zero,
                   onChanged: widget.onCountryChanged,
                   initialSelection: widget.countryDialCode,
                   favorite: [widget.countryDialCode!],
                   textStyle: robotoRegular.copyWith(
-                    fontSize: Dimensions.fontSizeDefault, color: Theme.of(context).textTheme.bodyMedium!.color,
+                    fontSize: Dimensions.fontSizeDefault, color: t.text,
                   ),
                 ),
               ),
             ),
 
             Container(
-              height: 20, width: 2,
-              color: Theme.of(context).disabledColor,
+              height: 20, width: 1,
+              color: t.divider,
             )
           ])) : widget.prefixImage != null && widget.prefixIcon == null ? Padding(
             padding: EdgeInsets.symmetric(horizontal: widget.prefixSize),
-            child: Image.asset(widget.prefixImage!, height: 20, width: 20),
-          ) : widget.prefixImage == null && widget.prefixIcon != null ? Icon(widget.prefixIcon, size: widget.iconSize) : null,
+            child: Image.asset(widget.prefixImage!, height: 20, width: 20, color: t.textMuted),
+          ) : widget.prefixImage == null && widget.prefixIcon != null ? Icon(widget.prefixIcon, size: widget.iconSize, color: t.textMuted) : null,
           suffixIcon: widget.isPassword ? IconButton(
-            icon: Icon(_obscureText ? Icons.visibility_off : Icons.visibility, color: Theme.of(context).hintColor.withValues(alpha: 0.3)),
+            icon: Icon(_obscureText ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: t.textMuted),
             onPressed: _toggle,
           ) : null,
         ),
@@ -165,6 +158,13 @@ class CustomTextFieldWidgetState extends State<CustomTextFieldWidget> {
 
     ]);
   }
+
+  Color _lineColor(ProfileTokens t) => t.dark ? Colors.white.withValues(alpha: 0.18) : const Color(0xFFCBD3CE);
+
+  OutlineInputBorder _border(BuildContext context, Color color, double width) => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(14),
+    borderSide: widget.border ? BorderSide(color: color, width: width) : BorderSide.none,
+  );
 
   void _toggle() {
     setState(() {

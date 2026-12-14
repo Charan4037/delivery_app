@@ -1,14 +1,22 @@
+import 'package:sixam_mart_delivery/common/widgets/flow_widgets.dart';
+import 'package:sixam_mart_delivery/common/widgets/order_card_tokens.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/domain/models/order_model.dart';
-import 'package:sixam_mart_delivery/helper/date_converter_helper.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
-import 'package:sixam_mart_delivery/util/images.dart';
+import 'package:sixam_mart_delivery/features/delivery_module/order/widgets/order_design_widgets.dart';
 import 'package:sixam_mart_delivery/util/styles.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/screens/order_details_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../screens/order_status.dart';
-
+/// One order of the Running orders / My orders lists, as a card:
+///
+///   +-----------------------------------------------+
+///   | Order #100154                     ( Delivered )|   status-coloured header
+///   | 27 Nov 2026  8:28 AM                           |
+///   +-----------------------------------------------+
+///   | [store]  Pizza Palace                       >  |
+///   |          [ 3 items ] [ Food ]                  |
+///   +-----------------------------------------------+
 class HistoryOrderWidget extends StatelessWidget {
   final OrderModel orderModel;
   final bool isRunning;
@@ -17,102 +25,61 @@ class HistoryOrderWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    bool parcel = orderModel.orderType == 'parcel';
+    final ProfileTokens t = ProfileTokens.of(context);
+    final OrderStatusStyle style = OrderStatusStyle.of(orderModel.orderStatus, dark: t.dark);
+    final bool parcel = orderModel.orderType == 'parcel';
+    final int itemCount = orderModel.detailsCount ?? 0;
+    final OrderModuleKind kind = OrderModuleKind.of(orderModel.orderType, orderModel.moduleType, prescription: orderModel.prescriptionOrder ?? false);
+    final String placeName = parcel
+        ? (orderModel.parcelCategory?.name ?? 'no_parcel_category_data_found'.tr)
+        : (orderModel.storeName ?? 'no_store_data_found'.tr);
+    final IconData placeIcon = parcel && orderModel.parcelCategory?.name == 'Gifts' ? Icons.card_giftcard_rounded : kind.icon;
 
-    return InkWell(
-      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => OrderDetailsScreen(orderId: orderModel.id, isRunningOrder: isRunning, orderIndex: index))),
-      child: Container(
-        padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
-        margin: const EdgeInsets.only(bottom: Dimensions.paddingSizeSmall),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          boxShadow: Get.isDarkMode ? null : [BoxShadow(color: Colors.grey[200]!, spreadRadius: 1, blurRadius: 5)],
-          borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(
+        color: t.card, borderRadius: BorderRadius.circular(20), border: Border.all(color: t.cardBorder),
+        boxShadow: OrderUi.cardShadow(t),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => OrderDetailsScreen(orderId: orderModel.id, isRunningOrder: isRunning, orderIndex: index))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+
+            /// number, status and the day it was placed
+            OrderCardHeader(
+              title: '${parcel ? 'parcel'.tr : 'order'.tr} #${orderModel.id}',
+              status: orderModel.orderStatus,
+              subtitle: OrderUi.dateText(orderModel.createdAt),
+            ),
+
+            /// where it comes from, how many items, which module
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                OrderIconTile(icon: placeIcon, tone: style, size: 42),
+                const SizedBox(width: 12),
+
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(placeName, maxLines: 2, overflow: TextOverflow.ellipsis, style: robotoBold.copyWith(fontSize: 14.5, height: 1.25, color: t.text)),
+                  ...[
+                    const SizedBox(height: 6),
+                    Wrap(spacing: 6, runSpacing: 6, children: [
+                      if(itemCount > 0) FlowPill(label: '$itemCount ${itemCount > 1 ? 'items'.tr : 'item'.tr}', tone: FlowTone.neutral),
+                      OrderKindPill(kind: kind),
+                    ]),
+                  ],
+                ])),
+                const SizedBox(width: 6),
+
+                Icon(Icons.chevron_right_rounded, size: 24, color: t.chevron),
+              ]),
+            ),
+
+          ]),
         ),
-        child: Row(children: [
-
-          // Image of the card
-          // Container(
-          //   height: 70, width: 70, alignment: Alignment.center,
-          //   decoration: parcel ? BoxDecoration(
-          //     borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-          //     color: Theme.of(context).primaryColor.withValues(alpha: 0.2),
-          //   ) : null,
-          //   child: ClipRRect(
-          //     borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-          //     child: CustomImageWidget(
-          //       image: parcel ? '${orderModel.parcelCategory != null ? orderModel.parcelCategory!.imageFullUrl : ''}' : orderModel.storeLogoFullUrl ?? '',
-          //       height: parcel ? 45 : 70, width: parcel ? 45 : 70, fit: BoxFit.cover,
-          //     ),
-          //   ),
-          // ),
-          // const SizedBox(width: Dimensions.paddingSizeSmall),
-
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Text('order'.tr, style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeSmall)),
-                const SizedBox(width: Dimensions.paddingSizeExtraSmall),
-                Text('#${orderModel.id}', style: robotoBold.copyWith(fontSize: Dimensions.fontSizeSmall)),
-                Expanded(
-                  child: (orderModel.detailsCount ?? 0) > 0 ? Text(' (${orderModel.detailsCount} ${ (orderModel.detailsCount ?? 0) > 1 ?'items'.tr : "item".tr})', style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeSmall)) : SizedBox(),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(vertical: Dimensions.paddingSizeExtraSmall, horizontal: Dimensions.paddingSizeSmall),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-                    color: (orderModel.orderStatus == 'canceled' || orderModel.orderStatus == 'failed') ? Colors.red.withValues(alpha: 0.2) : orderModel.orderStatus == 'returned' ? Colors.orangeAccent.withValues(alpha: 0.2) : orderModel.orderStatus == 'handover' ? Colors.blueAccent.withValues(alpha: 0.2) :  Theme.of(context).primaryColor.withValues(alpha: 0.1),
-                  ),
-                  child: Text(getOrderStatus(orderModel.orderStatus!),
-                      style: robotoMedium.copyWith(
-                    fontSize: Dimensions.fontSizeExtraSmall,
-                      color: (orderModel.orderStatus == 'canceled' || orderModel.orderStatus == 'failed') ? Colors.red : orderModel.orderStatus == 'returned' ? Colors.orangeAccent : orderModel.orderStatus == 'handover' ? Colors.blueAccent : Theme.of(context).primaryColor,
-                  )),
-                ) ,
-              ]),
-              const SizedBox(height: Dimensions.paddingSizeExtraSmall),
-                Text(
-                  DateConverterHelper.dateTimeStringToDateTime(orderModel.createdAt!),
-                  style: robotoRegular.copyWith(color: Theme.of(context).disabledColor, fontSize: Dimensions.fontSizeSmall),
-                ),
-              const SizedBox(height: Dimensions.paddingSizeExtraSmall),
-              Divider(thickness: 1, color: Theme.of(context).disabledColor.withValues(alpha: 0.1)),
-
-              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                parcel ? Row(
-                  children: [
-                    orderModel.parcelCategory!.name == 'Gifts' ? Image.asset(Images.giftIcon, width: 16) : Icon(Icons.store_mall_directory, size: 16, color:  Theme.of(context).disabledColor),
-                    SizedBox(width: Dimensions.paddingSizeExtraSmall),
-                    Text(
-                       orderModel.parcelCategory != null ? orderModel.parcelCategory!.name! : 'no_parcel_category_data_found'.tr ,
-                      style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeSmall, color: Theme.of(context).disabledColor),
-                    ),
-                  ],
-                ) : Row(
-                  children: [
-                    Icon(Icons.store_mall_directory, size: 16, color:  Theme.of(context).disabledColor),
-                    SizedBox(width: Dimensions.paddingSizeExtraSmall),
-                    Text(orderModel.storeName ?? 'no_store_data_found'.tr,
-                    style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeSmall, color: Theme.of(context).disabledColor),),
-                  ],
-                ) ,
-                Container(
-                  padding: EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeSmall, vertical: Dimensions.paddingSizeExtraSmall),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).disabledColor.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-                  ),
-                  child: Text(orderModel.moduleType == 'parcel' ? 'parcel'.tr : orderModel.moduleType == 'food' ? 'food'.tr : orderModel.moduleType == 'grocery' ? 'grocery'.tr : orderModel.moduleType == 'pharmacy' ? 'pharmacy'.tr : orderModel.moduleType!,
-                    style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeExtraSmall, color: Theme.of(context).disabledColor),
-                  ),
-                ),
-
-              ]),
-
-            ]),
-          ),
-
-        ]),
       ),
     );
   }

@@ -24,7 +24,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:sixam_mart_delivery/util/enums.dart';
-import 'package:sixam_mart_delivery/util/images.dart';
+import 'package:sixam_mart_delivery/util/styles.dart';
 
 class DashboardScreen extends StatefulWidget {
   final int pageIndex;
@@ -44,9 +44,19 @@ class DashboardScreenState extends State<DashboardScreen> {
   DisbursementHelper disbursementHelper = DisbursementHelper();
   bool _canExit = false;
   bool isRideActive = AppConstants.appMode == AppMode.ride;
+  late final AppLifecycleListener _lifecycleListener;
+
   @override
   void initState() {
     super.initState();
+
+    /// A request that arrives while the app is in the background only rings the alarm. When the delivery man opens the app (by the
+    /// notification or by hand) - or when it starts - a recent waiting request is put on the full page.
+    _lifecycleListener = AppLifecycleListener(onResume: _showWaitingOrder);
+    Future.delayed(const Duration(milliseconds: 1500), _showWaitingOrder);
+
+    /// If this phone has the alert sound switched off, say so once and offer the shortcut to turn it on.
+    Future.delayed(const Duration(seconds: 3), () => NotificationHelper.askToTurnOnAlertSound(flutterLocalNotificationsPlugin));
 
     if (!Get.isRegistered<OrderController>()) {
       Get.lazyPut(() => OrderController(orderServiceInterface: Get.find()));
@@ -86,14 +96,15 @@ class DashboardScreenState extends State<DashboardScreen> {
         Get.find<OrderController>().getRunningOrders(Get.find<OrderController>().offset, status: 'all');
         Get.find<OrderController>().getOrderCount(Get.find<OrderController>().orderType);
         Get.find<OrderController>().getLatestOrders();
-        Get.dialog(NewRequestDialogWidget(isRequest: true, onTap: () => _navigateRequestPage(), orderId: int.parse(message.data['order_id'].toString()), hideItemCount: isParcel || isPrescription));
+        NewRequestDialogWidget.show(
+          orderId: int.parse(message.data['order_id'].toString()), isRequest: true, hideItemCount: isParcel || isPrescription,
+          onAccepted: () => _setPage(0),
+        );
       }else if(type == 'assign' && orderID != null && orderID.isNotEmpty) {
         Get.find<OrderController>().getRunningOrders(Get.find<OrderController>().offset, status: 'all');
         Get.find<OrderController>().getOrderCount(Get.find<OrderController>().orderType);
         Get.find<OrderController>().getLatestOrders();
-        Get.dialog(NewRequestDialogWidget(isRequest: false, orderId: int.parse(message.data['order_id'].toString()), hideItemCount: isParcel || isPrescription, onTap: () {
-          Get.offAllNamed(RouteHelper.getOrderDetailsRoute(int.parse(orderID), fromNotification: true));
-        }));
+        NewRequestDialogWidget.show(orderId: int.parse(message.data['order_id'].toString()), isRequest: false, hideItemCount: isParcel || isPrescription);
       }else if(type == 'block') {
         Get.find<AuthController>().clearSharedData();
         Get.find<ProfileController>().stopLocationRecord();
@@ -101,6 +112,12 @@ class DashboardScreenState extends State<DashboardScreen> {
       }
     });
 
+  }
+
+  void _showWaitingOrder() {
+    if(mounted) {
+      NewRequestDialogWidget.showWaitingOrder(onAccepted: () => _setPage(0));
+    }
   }
 
   Future<void> showDisbursementWarningMessage() async{
@@ -117,6 +134,7 @@ class DashboardScreenState extends State<DashboardScreen> {
 
   @override
   void dispose() {
+    _lifecycleListener.dispose();
     _stream.cancel();
     _pageController?.dispose();
     super.dispose();
@@ -141,11 +159,12 @@ class DashboardScreenState extends State<DashboardScreen> {
             }
           }
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('back_press_again_to_exit'.tr, style: const TextStyle(color: Colors.white)),
+            content: Text('back_press_again_to_exit'.tr, style: robotoMedium.copyWith(color: Colors.white)),
             behavior: SnackBarBehavior.floating,
-            backgroundColor: Colors.green,
+            backgroundColor: const Color(0xFF1F7A45),
             duration: const Duration(seconds: 2),
-            margin: const EdgeInsets.all(Dimensions.paddingSizeSmall),
+            margin: const EdgeInsets.all(Dimensions.paddingSizeDefault),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           ));
           _canExit = true;
 
@@ -156,20 +175,27 @@ class DashboardScreenState extends State<DashboardScreen> {
       },
       child: Scaffold(
         bottomNavigationBar: GetPlatform.isDesktop ? const SizedBox() : Container(
-          height: 70 + MediaQuery.of(context).padding.bottom,
+          height: 72 + MediaQuery.of(context).padding.bottom,
+          padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom),
           decoration: BoxDecoration(
             color: Theme.of(context).cardColor,
-            boxShadow: [BoxShadow(color: Colors.grey[Get.isDarkMode ? 800 : 200]!, spreadRadius: 1, blurRadius: 5)],
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+            border: Get.isDarkMode ? Border(top: BorderSide(color: Colors.white.withValues(alpha: 0.08))) : null,
+            boxShadow: Get.isDarkMode ? null : const [BoxShadow(color: Color(0x14101814), blurRadius: 12, offset: Offset(0, -4))],
           ),
-          padding: EdgeInsets.only(top: 14),
-          child: Row(children: [
-            BottomNavItemWidget(iconData: Images.home, label: 'home'.tr, isSelected: _pageIndex == 0, onTap: () => _setPage(0)),
-            BottomNavItemWidget(iconData: Images.request, label: 'request'.tr, isSelected: _pageIndex == 1, pageIndex: 1, onTap: () {
-              _navigateRequestPage();
-            }),
-            BottomNavItemWidget(iconData: Images.bag, label: isRideActive ? "history".tr : 'orders'.tr, isSelected: _pageIndex == 2, onTap: () => _setPage(2)),
-            BottomNavItemWidget(iconData: Images.userP, label: 'profile'.tr, isSelected: _pageIndex == 3, onTap: () => _setPage(3)),
-          ]),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Row(children: [
+                BottomNavItemWidget(icon: Icons.home_outlined, activeIcon: Icons.home_rounded, label: 'home'.tr, isSelected: _pageIndex == 0, onTap: () => _setPage(0)),
+                BottomNavItemWidget(icon: Icons.two_wheeler_outlined, activeIcon: Icons.two_wheeler_rounded, label: 'request'.tr, isSelected: _pageIndex == 1, pageIndex: 1, onTap: () {
+                  _navigateRequestPage();
+                }),
+                BottomNavItemWidget(icon: isRideActive ? Icons.history_rounded : Icons.receipt_long_outlined, activeIcon: isRideActive ? Icons.history_rounded : Icons.receipt_long_rounded, label: isRideActive ? "history".tr : 'orders'.tr, isSelected: _pageIndex == 2, onTap: () => _setPage(2)),
+                BottomNavItemWidget(icon: Icons.person_outline_rounded, activeIcon: Icons.person_rounded, label: 'profile'.tr, isSelected: _pageIndex == 3, onTap: () => _setPage(3)),
+              ]),
+            ),
+          ),
         ),
         body: PageView.builder(
           controller: _pageController,

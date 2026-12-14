@@ -1,12 +1,16 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:sixam_mart_delivery/common/widgets/flow_widgets.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/features/ride_module/ride_order/controllers/ride_controller.dart';
 import 'package:sixam_mart_delivery/helper/date_converter_helper.dart';
 import 'package:sixam_mart_delivery/helper/price_converter_helper.dart';
 import 'package:sixam_mart_delivery/helper/ride_helper.dart';
 import 'package:sixam_mart_delivery/util/dimensions.dart';
 import 'package:sixam_mart_delivery/util/styles.dart';
+
+/// "Active ride": a white card (tap anywhere to open the ride) with the ride number and date, a soft green panel holding the
+/// estimated fare and the ride's status, and the estimated drop-off time. Nothing is shown when there is no running ride.
 class ActiveRideWidget extends StatelessWidget {
   const ActiveRideWidget({super.key});
 
@@ -14,10 +18,10 @@ class ActiveRideWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     return GetBuilder<RideController>(
         builder: (rideController) {
+          final ProfileTokens t = ProfileTokens.of(context);
+
           String capitalize(String s) => s[0].toUpperCase() + s.substring(1);
           String tripDate = '0', suffix = 'st';
-          List<dynamic> extraRoute =[];
-          int onGoingMin = 0, onGoingHr = 0, count = 1;
           if(rideController.lastRideDetails != null && rideController.lastRideDetails!.isNotEmpty){
             tripDate = DateConverterHelper.dateTimeStringToDateOnly(rideController.lastRideDetails![0].createdAt!);
             if(tripDate == "1"){
@@ -29,76 +33,79 @@ class ActiveRideWidget extends StatelessWidget {
             }else{
               suffix = "th";
             }
-
-            onGoingHr = DateTime.now().difference(DateTime.parse(rideController.lastRideDetails![0].createdAt!)).inHours;
-            onGoingMin = DateTime.now().difference(DateTime.parse(rideController.lastRideDetails![0].createdAt!)).inHours;
-
-            for(int i =0; i< extraRoute.length; i++){
-              if(extraRoute[i] != ''){
-                count ++;
-                if (kDebugMode) {
-                  print(count);
-                }
-              }
-            }
           }
-          return rideController.lastRideDetails != null && rideController.lastRideDetails!.isNotEmpty && rideController.lastRideDetails![0].currentStatus != 'completed' && rideController.lastRideDetails![0].currentStatus != 'cancelled' ? InkWell(
-            onTap: ()=> RideHelper.navigateToNextScreen(id: rideController.lastRideDetails![0].id),
-            child: Container(
-              decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(Dimensions.radiusLarge),
-                // boxShadow: [BoxShadow(color: Colors.grey.shade200, blurRadius: 10, spreadRadius: 1)],
-                boxShadow: [BoxShadow(color: Theme.of(context).disabledColor.withValues(alpha: 0.3), blurRadius: 10)],
-              ),
-              margin: const EdgeInsets.only(bottom: 10, left: Dimensions.paddingSizeDefault, right: Dimensions.paddingSizeDefault),
-              padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeDefault),
-              child: Column(children: [
-                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                  Text('active_ride'.tr, style: robotoBold),
 
-                  TextButton(
-                    onPressed: ()=> RideHelper.navigateToNextScreen(id: rideController.lastRideDetails![0].id),
+          if(!(rideController.lastRideDetails != null && rideController.lastRideDetails!.isNotEmpty && rideController.lastRideDetails![0].currentStatus != 'completed' && rideController.lastRideDetails![0].currentStatus != 'cancelled')) {
+            return const SizedBox();
+          }
 
-                    child: Text('see_details'.tr, style: robotoBold.copyWith(color: Theme.of(context).primaryColor)),
-                  ),
-                ]),
+          return Padding(
+            padding: const EdgeInsets.only(bottom: Dimensions.paddingSizeLarge),
+            child: FlowCard(
+              radius: 22,
+              padding: const EdgeInsets.all(Dimensions.paddingSizeDefault + 1),
+              onTap: ()=> RideHelper.navigateToNextScreen(id: rideController.lastRideDetails![0].id),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
 
                 Row(children: [
-                  Text('${'ride_id'.tr} # ${rideController.lastRideDetails?[0].refId}', style: robotoMedium.copyWith(color: Theme.of(context).disabledColor)),
-                  Container(
-                    height: 15, width: 2, color: Theme.of(context).disabledColor.withValues(alpha: 0.5),
-                    margin: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeExtraSmall),
-                  ),
-                  Text('$tripDate$suffix ', style: robotoMedium.copyWith(color: Theme.of(context).disabledColor)),
-                  Text(DateConverterHelper.dateTimeStringToMonthAndYear(rideController.lastRideDetails![0].createdAt!), style: robotoMedium.copyWith(color: Theme.of(context).disabledColor)),
-                ]),
-                const SizedBox(height: Dimensions.paddingSizeSmall),
+                  Expanded(child: Text('active_ride'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: robotoBold.copyWith(fontSize: 17, height: 1.25, color: t.text))),
+                  const SizedBox(width: Dimensions.paddingSizeSmall),
 
-                Container(
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).disabledColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(Dimensions.radiusLarge),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 130),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Flexible(child: Text('see_details'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: robotoBold.copyWith(fontSize: 13.5, color: t.brand))),
+                      Icon(Icons.chevron_right_rounded, size: 18, color: t.brand),
+                    ]),
                   ),
+                ]),
+                const SizedBox(height: 4),
+
+                Text(
+                  '${'ride_id'.tr} # ${rideController.lastRideDetails?[0].refId}   |   $tripDate$suffix ${DateConverterHelper.dateTimeStringToMonthAndYear(rideController.lastRideDetails![0].createdAt!)}',
+                  maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: robotoMedium.copyWith(fontSize: 13, height: 1.3, color: t.textMuted),
+                ),
+                const SizedBox(height: Dimensions.paddingSizeDefault - 3),
+
+                // The fare and the status, on a soft green panel.
+                Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.all(Dimensions.paddingSizeLarge),
+                  padding: const EdgeInsets.symmetric(vertical: Dimensions.paddingSizeDefault, horizontal: Dimensions.paddingSizeDefault),
+                  decoration: BoxDecoration(color: t.tileBg, borderRadius: BorderRadius.circular(16), border: Border.all(color: t.tileBorder)),
                   child: Column(children: [
-                    Text('est_trip_amount'.tr, style: robotoBold.copyWith(color: Theme.of(context).disabledColor),),
-                    Text(PriceConverterHelper.convertPrice(double.tryParse(rideController.lastRideDetails![0].estimatedFare??'0')??0), style: robotoBold.copyWith(fontSize: Dimensions.fontSizeExtraLarge),),
-                    Text(capitalize(rideController.lastRideDetails![0].currentStatus!.tr), style: robotoRegular.copyWith(color: Theme.of(context).primaryColor),),
+                    Text('est_trip_amount'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: robotoMedium.copyWith(fontSize: 13, color: t.textMuted)),
+                    const SizedBox(height: 2),
+
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        PriceConverterHelper.convertPrice(double.tryParse(rideController.lastRideDetails![0].estimatedFare??'0')??0),
+                        maxLines: 1, textDirection: TextDirection.ltr,
+                        style: robotoBold.copyWith(fontSize: 26, height: 1.2, color: t.text),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+
+                    FlowPill(label: capitalize(rideController.lastRideDetails![0].currentStatus!.tr)),
                   ]),
                 ),
-                const SizedBox(height: Dimensions.paddingSizeSmall),
+                const SizedBox(height: Dimensions.paddingSizeSmall + 2),
 
-                Text('${'est_drop_off_time'.tr} - ${rideController.lastRideDetails![0].estimatedTime} min', style: robotoBold.copyWith(color: Theme.of(context).disabledColor),),
-                // Text(
-                //     "${rideController.lastRideDetails![0].estimatedTime} min" ,style: robotoBold.copyWith(fontSize: Dimensions.fontSizeOverLarge),
-                // ),
+                Row(children: [
+                  Icon(Icons.schedule_rounded, size: 17, color: t.textMuted),
+                  const SizedBox(width: 6),
 
-                const SizedBox(height: Dimensions.paddingSizeSmall),
+                  Expanded(child: Text(
+                    '${'est_drop_off_time'.tr} - ${rideController.lastRideDetails![0].estimatedTime} min',
+                    maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: robotoMedium.copyWith(fontSize: 13.5, height: 1.3, color: t.textSecondary),
+                  )),
+                ]),
+
               ]),
             ),
-          ) : const SizedBox();
+          );
         }
     );
   }

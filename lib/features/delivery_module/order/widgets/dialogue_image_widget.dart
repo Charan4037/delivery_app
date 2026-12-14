@@ -1,54 +1,52 @@
+import 'package:sixam_mart_delivery/common/widgets/app_dialog_widgets.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/controllers/order_controller.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
 import 'package:sixam_mart_delivery/util/styles.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/widgets/camera_button_sheet_widget.dart';
 
+/// "Take a picture": a dialog with a close button, the title and one big soft green camera tile to tap.
 class DialogImageWidget extends StatelessWidget {
   const DialogImageWidget({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Dimensions.radiusDefault)),
-      backgroundColor: Colors.transparent,
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
+    final AppDialogColors c = AppDialogColors.of(context);
+    final ProfileTokens t = ProfileTokens.of(context);
 
-        Align(
-          alignment: Alignment.topRight,
-          child: InkWell(
-            onTap: () => Get.back(),
-            child: Container(
-              decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white54),
-              padding: const EdgeInsets.all(3),
-              child: const Icon(Icons.clear),
-            ),
-          ),
-        ),
-        const SizedBox(height: Dimensions.paddingSizeSmall),
+    return AppDialogShell(
+      maxWidth: 380,
+      child: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
 
-        Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
-            borderRadius: BorderRadius.circular(Dimensions.radiusExtraLarge),
-          ),
-          padding: const EdgeInsets.all(Dimensions.paddingSizeLarge),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeLarge),
-              child: Text(
-                'take_a_picture'.tr, textAlign: TextAlign.center,
-                style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeExtraLarge, color: Theme.of(context).primaryColor),
+          /// close
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: InkWell(
+              onTap: () => Get.back(),
+              customBorder: const CircleBorder(),
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(color: c.surface, shape: BoxShape.circle, border: Border.all(color: c.line)),
+                child: Icon(Icons.close_rounded, color: c.muted, size: 18),
               ),
             ),
+          ),
 
-            const SizedBox(height: Dimensions.paddingSizeLarge),
+          Text(
+            'take_a_picture'.tr, textAlign: TextAlign.center,
+            style: robotoBold.copyWith(fontSize: 19, height: 1.25, color: c.text),
+          ),
+          const SizedBox(height: 18),
 
-            GetBuilder<OrderController>(builder: (orderController) {
-              return InkWell(
+          GetBuilder<OrderController>(builder: (orderController) {
+            final BorderRadius radius = BorderRadius.circular(18);
+
+            return Material(
+              color: t.tileBg, borderRadius: radius,
+              child: InkWell(
+                borderRadius: radius,
                 onTap: () {
                   orderController.changeDeliveryImageStatus();
                   if(GetPlatform.isIOS) {
@@ -58,18 +56,16 @@ class DialogImageWidget extends StatelessWidget {
                   }
                 },
                 child: Container(
-                  height: 100, width: 150, alignment: Alignment.center, decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(Dimensions.radiusDefault),
-                  color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
+                  height: 110, width: double.infinity, alignment: Alignment.center,
+                  decoration: BoxDecoration(borderRadius: radius, border: Border.all(color: t.tileBorder)),
+                  child: Icon(Icons.camera_alt_rounded, color: t.brandDark, size: 36),
                 ),
-                  child:  Icon(Icons.camera_alt_sharp, color: Theme.of(context).primaryColor, size: 32),
-                ),
-              );
-            }),
+              ),
+            );
+          }),
 
-          ]),
-        ),
-      ]),
+        ]),
+      ),
     );
   }
 }

@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get_utils/src/extensions/internacionalization.dart';
 import 'package:sixam_mart_delivery/features/my_account/controllers/my_account_controller.dart';
 import 'package:sixam_mart_delivery/features/my_account/widgets/reports/earning_report_card.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
-import 'package:sixam_mart_delivery/util/styles.dart';
+import 'package:sixam_mart_delivery/features/my_account/widgets/wallet_design_widgets.dart';
 class LoyaltyViewWidget extends StatelessWidget {
   final MyAccountController myAccountController;
   const LoyaltyViewWidget({super.key, required this.myAccountController});
@@ -27,16 +26,6 @@ class LoyaltyViewWidget extends StatelessWidget {
         },
         childCount: myAccountController.loyalityPointsReport!.length,
       ),
-    ) : SliverToBoxAdapter(child: Center(
-      child: Padding(
-        padding: const EdgeInsets.all(Dimensions.paddingSizeLarge),
-        child: Text(
-          'no_earning_found'.tr,
-          style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeLarge),
-        ),
-      ),
-    )) : const SliverToBoxAdapter(child: Center(child: Padding(
-      padding: EdgeInsets.all(Dimensions.paddingSizeLarge), child: CircularProgressIndicator(),
-    )));
+    ) : SliverToBoxAdapter(child: WalletEmpty(text: 'no_earning_found'.tr)) : const SliverToBoxAdapter(child: WalletLoader(top: 24));
   }
 }

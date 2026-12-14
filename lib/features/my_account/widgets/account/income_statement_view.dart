@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:sixam_mart_delivery/common/widgets/custom_bottom_sheet_widget.dart';
+import 'package:sixam_mart_delivery/common/widgets/flow_widgets.dart';
 import 'package:sixam_mart_delivery/common/widgets/paginated_sliver_list_view_widget.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/features/my_account/controllers/my_account_controller.dart';
 import 'package:sixam_mart_delivery/features/my_account/domain/models/delivery_income_statement_model.dart';
 import 'package:sixam_mart_delivery/features/my_account/widgets/delivery_income_bottom_sheet.dart';
 import 'package:sixam_mart_delivery/features/my_account/widgets/pricing_card.dart';
 import 'package:sixam_mart_delivery/features/my_account/widgets/ride_income_bottom_sheet.dart';
+import 'package:sixam_mart_delivery/features/my_account/widgets/wallet_design_widgets.dart';
 import 'package:sixam_mart_delivery/features/profile/controllers/profile_controller.dart';
 import 'package:sixam_mart_delivery/features/ride_module/ride_order/domain/models/trip_details_model.dart';
 import 'package:sixam_mart_delivery/features/ride_module/trip/domain/models/trip_model.dart';
 import 'package:sixam_mart_delivery/helper/date_converter_helper.dart';
 import 'package:sixam_mart_delivery/helper/price_converter_helper.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
 import 'package:sixam_mart_delivery/util/images.dart';
-import 'package:sixam_mart_delivery/util/styles.dart';
 
 class Income {
   String title;
@@ -23,6 +25,8 @@ class Income {
   Income({required this.title, required this.image, required this.amount});
 }
 
+/// The income statement page: the income totals as small cards, the delivery / ride switch (when both are on) and the list of
+/// incomes, one row each; tapping a row opens its breakdown.
 class IncomeStatementView extends StatefulWidget {
 
   const IncomeStatementView({super.key});
@@ -78,96 +82,46 @@ class _IncomeStatementViewState extends State<IncomeStatementView> {
           controller : scrollController,
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            SliverToBoxAdapter(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeLarge, vertical: Dimensions.paddingSizeSmall),
-              child: Text("income_statements".tr, style: robotoBold),
-            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+              sliver: SliverToBoxAdapter(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
 
-            SizedBox(
-              height: 150,
-              child: ListView.builder(
-                itemCount: incomeList.length,
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeDefault),
-                itemBuilder: (context, index) {
-                  return PricingCard(
-                    image: incomeList[index].image,
-                    title: incomeList[index].title,
-                    amount: incomeList[index].amount,
-                  );
-                },
-              ),
-            ),
+                FlowSectionTitle(text: 'income_statements'.tr),
 
-            isActiveDelivery && isActiveRide ? Padding(
-              padding: const EdgeInsets.all(Dimensions.paddingSizeDefault),
-              child: Row(children: [
-
-                InkWell(
-                  onTap: () {
-                    if(_selectedIndex != 0) {
-                      _changeTabIndex(0);
-                    }
-                  },
-                  hoverColor: Colors.transparent,
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-
-                    Text('delivery_statement'.tr, style: robotoMedium.copyWith(
-                      color: _selectedIndex == 0 ?  Theme.of(context).primaryColor : Theme.of(context).disabledColor,
-                    )),
-                    const SizedBox(height: Dimensions.paddingSizeExtraSmall),
-
-                    Container(
-                      height: 3, width: 110,
-                      margin: const EdgeInsets.only(top: Dimensions.paddingSizeExtraSmall),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-                        color: _selectedIndex == 0 ?  Theme.of(context).primaryColor: null,
-                      ),
-                    ),
-
-                  ]),
+                /// the income totals, two to a row (each pair is as tall as its taller card)
+                for(int i = 0; i < incomeList.length; i += 2) Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: WalletTilePair(
+                    left: PricingCard(image: incomeList[i].image, title: incomeList[i].title, amount: incomeList[i].amount),
+                    right: i + 1 < incomeList.length
+                        ? PricingCard(image: incomeList[i + 1].image, title: incomeList[i + 1].title, amount: incomeList[i + 1].amount)
+                        : const SizedBox(),
+                  ),
                 ),
-                const SizedBox(width: Dimensions.paddingSizeSmall),
 
-                InkWell(
-                  onTap: () {
-                    if(_selectedIndex != 1) {
-                      _changeTabIndex(1);
-                    }
-                  },
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-
-                    Text('ride_statement'.tr, style: robotoMedium.copyWith(
-                      color: _selectedIndex == 1 ?  Theme.of(context).primaryColor : Theme.of(context).disabledColor,
-                    )),
-                    const SizedBox(height: Dimensions.paddingSizeExtraSmall),
-
-                    Container(
-                      height: 3, width: 150,
-                      margin: const EdgeInsets.only(top: Dimensions.paddingSizeExtraSmall),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-                        color: _selectedIndex == 1 ? Theme.of(context).primaryColor : null,
-                      ),
-                    ),
-
-                  ]),
+                if(isActiveDelivery && isActiveRide) Padding(
+                  padding: const EdgeInsets.only(top: 10, bottom: 6),
+                  child: WalletSegmented(
+                    labels: ['delivery_statement'.tr, 'ride_statement'.tr],
+                    selected: _selectedIndex,
+                    onChanged: (int index) {
+                      if(_selectedIndex != index) {
+                        _changeTabIndex(index);
+                      }
+                    },
+                  ),
                 ),
-              ]),
-            ) : const SizedBox(),
 
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeDefault),
-              child: Text("transaction_history".tr, style: robotoBold),
+                FlowSectionTitle(text: 'transaction_history'.tr, padding: const EdgeInsets.only(top: 16, bottom: 12)),
+
+              ])),
             ),
-
-            ])),
 
             _selectedIndex == 1
                 ? _RideStatementPaginatedView(transactionController, scrollController)
                 : _DeliveryStatementPaginatedView(transactionController, scrollController),
+
+            SliverToBoxAdapter(child: SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom)),
 
           ],
         );
@@ -184,25 +138,32 @@ class _RideStatementPaginatedView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
 
     TripModel? tripModel = transactionController.rideIncomeStatement;
 
     return tripModel != null && tripModel.tripList != null && tripModel.tripList!.isNotEmpty ? SliverPadding(
-      padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeLarge),
-      sliver: PaginatedSliverListViewWidget(
-        scrollController: scrollController,
-        totalSize: transactionController.rideIncomeStatement?.totalSize,
-        offset: transactionController.rideIncomeStatement?.offset,
-        onPaginate: (int? offset) async => await transactionController.getRideIncomeStatement(offset!),
-        itemCount: transactionController.rideIncomeStatement?.tripList?.length ?? 0,
-        itemBuilder: (context, index) {
-          return  _RideStatementCard(tripDetails:  transactionController.rideIncomeStatement?.tripList?[index],);
-        },
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      // DecoratedSliver keeps the white card look while the rows stay a lazy, paginated SliverList.
+      sliver: DecoratedSliver(
+        decoration: walletCardDecoration(t),
+        sliver: PaginatedSliverListViewWidget(
+          scrollController: scrollController,
+          totalSize: transactionController.rideIncomeStatement?.totalSize,
+          offset: transactionController.rideIncomeStatement?.offset,
+          onPaginate: (int? offset) async => await transactionController.getRideIncomeStatement(offset!),
+          itemCount: transactionController.rideIncomeStatement?.tripList?.length ?? 0,
+          itemBuilder: (context, index) {
+            return  _RideStatementCard(
+              tripDetails:  transactionController.rideIncomeStatement?.tripList?[index],
+              showDivider: index != (transactionController.rideIncomeStatement?.tripList?.length ?? 0) - 1,
+            );
+          },
+        ),
       ),
     ) : tripModel != null && tripModel.tripList != null && tripModel.tripList!.isEmpty ?
-    SliverToBoxAdapter(child: SizedBox( height: Get.height * 0.2,child: Center(child: Text('no_transaction_found'.tr)))) : SliverToBoxAdapter(child: SizedBox(
-        height: Get.height * 0.2, child: const Center(child: CircularProgressIndicator(),
-    )));
+    SliverPadding(padding: const EdgeInsets.symmetric(horizontal: 16), sliver: SliverToBoxAdapter(child: WalletListCard(children: [WalletEmpty(text: 'no_transaction_found'.tr)])))
+        : const SliverToBoxAdapter(child: WalletLoader(top: 50));
   }
 }
 
@@ -214,65 +175,54 @@ class _DeliveryStatementPaginatedView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
 
     DeliveryIncomeStatementModel? deliveryStatement = transactionController.deliveryIncomeStatementModel;
 
     return deliveryStatement != null && deliveryStatement.transactions != null && deliveryStatement.transactions!.isNotEmpty ? SliverPadding(
-      padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeLarge),
-      sliver: PaginatedSliverListViewWidget(
-        scrollController: scrollController,
-        totalSize: transactionController.deliveryIncomeStatementModel?.totalSize,
-        offset: transactionController.deliveryIncomeStatementModel?.offset,
-        onPaginate: (int? offset) async => await transactionController.getDeliveryIncomeStatement(offset!),
-        itemCount: transactionController.deliveryIncomeStatementModel?.transactions?.length ?? 0,
-        itemBuilder: (context, index) {
-          return  _DeliveryStatementCard(statement:  transactionController.deliveryIncomeStatementModel?.transactions?[index],);
-        },
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      // DecoratedSliver keeps the white card look while the rows stay a lazy, paginated SliverList.
+      sliver: DecoratedSliver(
+        decoration: walletCardDecoration(t),
+        sliver: PaginatedSliverListViewWidget(
+          scrollController: scrollController,
+          totalSize: transactionController.deliveryIncomeStatementModel?.totalSize,
+          offset: transactionController.deliveryIncomeStatementModel?.offset,
+          onPaginate: (int? offset) async => await transactionController.getDeliveryIncomeStatement(offset!),
+          itemCount: transactionController.deliveryIncomeStatementModel?.transactions?.length ?? 0,
+          itemBuilder: (context, index) {
+            return  _DeliveryStatementCard(
+              statement:  transactionController.deliveryIncomeStatementModel?.transactions?[index],
+              showDivider: index != (transactionController.deliveryIncomeStatementModel?.transactions?.length ?? 0) - 1,
+            );
+          },
+        ),
       ),
     ) : deliveryStatement != null && deliveryStatement.transactions != null && deliveryStatement.transactions!.isEmpty ?
-    SliverToBoxAdapter(child: SizedBox( height: Get.height * 0.2,child: Center(child: Text('no_transaction_found'.tr)))) : SliverToBoxAdapter(child: SizedBox(
-        height: Get.height * 0.2, child: const Center(child: CircularProgressIndicator(),
-    )));
+    SliverPadding(padding: const EdgeInsets.symmetric(horizontal: 16), sliver: SliverToBoxAdapter(child: WalletListCard(children: [WalletEmpty(text: 'no_transaction_found'.tr)])))
+        : const SliverToBoxAdapter(child: WalletLoader(top: 50));
   }
 }
 
 
-
-
 class _DeliveryStatementCard extends StatelessWidget {
   final DeliveryIncomeStatement? statement;
-  const _DeliveryStatementCard({this.statement});
+  final bool showDivider;
+  const _DeliveryStatementCard({this.statement, this.showDivider = true});
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    return WalletTxnRow(
+      amount: PriceConverterHelper.convertPrice(_calculateDriverIncome(
+        statement?.originalDeliveryCharge  ?? 0, statement?.deliveryFeeComission ?? 0 , statement?.dmTips ?? 0
+      )),
+      subtitle: 'delivery_income'.tr,
+      date: DateConverterHelper.formatUtcTime(statement!.createdAt!),
+      icon: Icons.local_shipping_outlined,
+      tone: WalletTone.green,
+      showDivider: showDivider,
       onTap: (){
-        Get.bottomSheet(DeliveryIncomeBottomSheet(statement: statement!,));
+        showCustomBottomSheet(child: DeliveryIncomeBottomSheet(statement: statement!,));
       },
-      child: Column(children: [
-
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: Dimensions.paddingSizeLarge),
-          child: Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(PriceConverterHelper.convertPrice(_calculateDriverIncome(
-                  statement?.originalDeliveryCharge  ?? 0, statement?.deliveryFeeComission ?? 0 , statement?.dmTips ?? 0
-                )), style: robotoBold.copyWith(fontSize: Dimensions.fontSizeDefault), textDirection: TextDirection.ltr,),
-                const SizedBox(height: Dimensions.paddingSizeExtraSmall),
-
-                Text('delivery_income'.tr, style: robotoRegular.copyWith(
-                  fontSize: Dimensions.fontSizeSmall, color: Theme.of(context).disabledColor,
-                )),
-              ]),
-            ),
-            Text( DateConverterHelper.formatUtcTime(statement!.createdAt!),
-              style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeSmall, color: Theme.of(context).disabledColor),
-            ),
-          ]),
-        ),
-
-        const Divider(height: 1),
-      ]),
     );
   }
 
@@ -283,41 +233,25 @@ class _DeliveryStatementCard extends StatelessWidget {
 
 class _RideStatementCard extends StatelessWidget {
   final RideDetails? tripDetails;
-  const _RideStatementCard({this.tripDetails});
+  final bool showDivider;
+  const _RideStatementCard({this.tripDetails, this.showDivider = true});
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    return WalletTxnRow(
+      amount: PriceConverterHelper.convertPrice(_calculateDriverIncome(
+        tripDetails?.paidFare ?? 0,
+        tripDetails?.adminCommission ?? 0,
+        tripDetails?.couponAmount ?? 0,
+        tripDetails?.discountAmount ?? 0,
+      )),
+      subtitle: 'ride_income'.tr,
+      date: DateConverterHelper.formatUtcTime(tripDetails!.createdAt!),
+      icon: Icons.directions_car_filled_outlined,
+      tone: WalletTone.green,
+      showDivider: showDivider,
       onTap: (){
-        Get.bottomSheet(RideIncomeBottomSheet(tripDetail: tripDetails!));
+        showCustomBottomSheet(child: RideIncomeBottomSheet(tripDetail: tripDetails!));
       },
-      child: Column(children: [
-
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: Dimensions.paddingSizeLarge),
-          child: Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(PriceConverterHelper.convertPrice(_calculateDriverIncome(
-                  tripDetails?.paidFare ?? 0,
-                  tripDetails?.adminCommission ?? 0,
-                  tripDetails?.couponAmount ?? 0,
-                  tripDetails?.discountAmount ?? 0,
-                )), style: robotoBold.copyWith(fontSize: Dimensions.fontSizeDefault), textDirection: TextDirection.ltr,),
-                const SizedBox(height: Dimensions.paddingSizeExtraSmall),
-
-                Text('ride_income'.tr, style: robotoRegular.copyWith(
-                  fontSize: Dimensions.fontSizeSmall, color: Theme.of(context).disabledColor,
-                )),
-              ]),
-            ),
-            Text( DateConverterHelper.formatUtcTime(tripDetails!.createdAt!),
-              style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeSmall, color: Theme.of(context).disabledColor),
-            ),
-          ]),
-        ),
-
-        const Divider(height: 1),
-      ]),
     );
   }
 

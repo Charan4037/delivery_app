@@ -7,6 +7,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:sixam_mart_delivery/util/app_constants.dart';
 import 'package:sixam_mart_delivery/util/dimensions.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_app_bar_widget.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/features/my_account/widgets/fund_payment_dialog_widget.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -73,7 +74,8 @@ class PaymentScreenState extends State<PaymentScreen> {
         _exitApp().then((value) => value!);
       },
       child: Scaffold(
-        backgroundColor: Theme.of(context).primaryColor,
+        // the page behind the payment window: the soft green-grey page with a green spinner
+        backgroundColor: ProfileTokens.of(context).page,
         appBar: CustomAppBarWidget(title: 'payment'.tr, onBackPressed: () => _exitApp()),
         body: Center(
           child: SizedBox(

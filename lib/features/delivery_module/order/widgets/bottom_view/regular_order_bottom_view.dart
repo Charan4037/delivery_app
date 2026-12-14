@@ -1,17 +1,16 @@
 import 'dart:async';
 import 'package:sixam_mart_delivery/common/widgets/slider_button_widget.dart';
-import 'package:sixam_mart_delivery/features/language/controllers/language_controller.dart';
 import 'package:sixam_mart_delivery/features/notification/controllers/notification_controller.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/controllers/order_controller.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/widgets/bottom_view/delivery_confirmation_section.dart';
+import 'package:sixam_mart_delivery/features/delivery_module/order/widgets/bottom_view/order_sheet_widgets.dart';
+import 'package:sixam_mart_delivery/common/widgets/order_card_tokens.dart';
 import 'package:sixam_mart_delivery/features/profile/controllers/profile_controller.dart';
 import 'package:sixam_mart_delivery/features/splash/controllers/splash_controller.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/domain/models/order_model.dart';
 import 'package:sixam_mart_delivery/helper/price_converter_helper.dart';
 import 'package:sixam_mart_delivery/util/app_constants.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
 import 'package:sixam_mart_delivery/util/images.dart';
-import 'package:sixam_mart_delivery/util/styles.dart';
 import 'package:sixam_mart_delivery/common/widgets/confirmation_dialog_widget.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_button_widget.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_snackbar_widget.dart';
@@ -89,21 +88,13 @@ class RegularOrderBottomView extends StatelessWidget {
   }
 }
 
-// Regular order waiting status
+// Regular order waiting status: a soft grey note on the action panel
 class _OrderWaitingStatus extends StatelessWidget {
   const _OrderWaitingStatus();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(Dimensions.paddingSizeDefault),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 5, spreadRadius: 1)],
-      ),
-      child: Text('order_waiting_for_process'.tr, style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeLarge), textAlign: TextAlign.center),
-    );
+    return OrderActionPanel(child: OrderPanelNote(text: 'order_waiting_for_process'.tr));
   }
 }
 
@@ -120,22 +111,23 @@ class _OrderConfirmationActions extends StatelessWidget {
     final deliverymanConfModel = Get.find<SplashController>().configModel!.orderConfirmationModel == 'deliveryman';
     final cancelPermission = Get.find<SplashController>().configModel!.canceledByDeliveryman ?? false;
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(Dimensions.paddingSizeDefault),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 5, spreadRadius: 1)],
-      ),
-      child: Row(children: [
-        cancelPermission ? Expanded(
-          child: _OrderCancelButton(orderController: orderController, orderId: orderId),
-        ) : const SizedBox(),
-        SizedBox(width: cancelPermission ? Dimensions.paddingSizeSmall : 0),
+    if(!cancelPermission && !deliverymanConfModel) {
+      return const SizedBox();
+    }
 
-        deliverymanConfModel ? Expanded(
+    /// Cancel (pale red) on the left, Confirm (green) on the right and a little wider
+    return OrderActionPanel(
+      child: Row(children: [
+        if(cancelPermission) Expanded(
+          flex: 10,
+          child: _OrderCancelButton(orderController: orderController, orderId: orderId),
+        ),
+        if(cancelPermission && deliverymanConfModel) const SizedBox(width: 10),
+
+        if(deliverymanConfModel) Expanded(
+          flex: 17,
           child: _OrderConfirmButton(orderController: orderController, order: order, fromLocationScreen: fromLocationScreen),
-        ) : const SizedBox(),
+        ),
       ]),
     );
   }
@@ -148,22 +140,12 @@ class _OrderCancelButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TextButton(
-      onPressed: () {
+    return OrderSoftButton(
+      label: 'cancel'.tr,
+      onTap: () {
         orderController.setOrderCancelReason('');
         Get.dialog(CancellationDialogueWidget(orderId: orderId));
       },
-      style: TextButton.styleFrom(
-        minimumSize: const Size(1170, 50),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-          side: BorderSide(color: Theme.of(context).textTheme.bodyLarge!.color!),
-        ),
-      ),
-      child: Text('cancel'.tr, style: robotoRegular.copyWith(
-        color: Theme.of(context).textTheme.bodyLarge!.color,
-        fontSize: Dimensions.fontSizeLarge,
-      )),
     );
   }
 }
@@ -223,52 +205,25 @@ class _OrderPickupSlider extends StatelessWidget {
     double partialAmount = partialPay ? (order.payments?[1].amount ?? 0) : 0;
     bool showCollectCashAmount = order.paymentMethod == "cash_on_delivery" || partialPay ;
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(Dimensions.paddingSizeDefault),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 5, spreadRadius: 1)],
-      ),
-      child: Column(
-        children: [
-          showCollectCashAmount ? Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeSmall),
-            child: Row(children: [
-              Image.asset(Images.referCoin, width: 18,),
-              const SizedBox(width: Dimensions.paddingSizeExtraSmall),
-              Text('amount_collect_from_customer'.tr),
-              const Spacer(),
-              Text(PriceConverterHelper.convertPrice(partialPay ? partialAmount : total), style: robotoBold),
-            ]),
-          ) : const SizedBox(),
+    final bool dark = Theme.of(context).brightness == Brightness.dark;
 
-          const SizedBox(height: Dimensions.paddingSizeSmall),
-          SliderButton(
-            action: _handleOrderPickup,
-            label: Text(
-              'swipe_to_pick_up_order'.tr,
-              style: robotoMedium.copyWith(
-                fontSize: Dimensions.fontSizeLarge,
-                color: Theme.of(context).primaryColor,
-              ),
-            ),
-            dismissThresholds: 0.5,
-            dismissible: false,
-            shimmer: true,
-            width: 1170,
-            height: 60,
-            buttonSize: 50,
-            radius: 10,
-            icon: const _SliderIcon(),
-            isLtr: Get.find<LocalizationController>().isLtr,
-            boxShadow: const BoxShadow(blurRadius: 0),
-            buttonColor: Theme.of(context).primaryColor,
-            backgroundColor: const Color(0xffF4F7FC),
-            baseColor: Theme.of(context).primaryColor,
+    return OrderActionPanel(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        /// how much cash to take from the customer, when the order is paid on delivery
+        if(showCollectCashAmount) ...[
+          OrderCollectTile(
+            image: Images.referCoin, label: 'amount_collect_from_customer'.tr,
+            amount: PriceConverterHelper.convertPrice(partialPay ? partialAmount : total),
           ),
+          const SizedBox(height: 12),
         ],
-      ),
+
+        SliderButton(
+          action: _handleOrderPickup,
+          label: 'swipe_to_pick_up_order'.tr,
+          style: OrderStatusStyle.of(AppConstants.handover, dark: dark),
+        ),
+      ]),
     );
   }
 
@@ -295,35 +250,13 @@ class _OrderDeliverySlider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(Dimensions.paddingSizeDefault),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 5, spreadRadius: 1)],
-      ),
+    final bool dark = Theme.of(context).brightness == Brightness.dark;
+
+    return OrderActionPanel(
       child: SliderButton(
         action: _handleOrderDelivery,
-        label: Text(
-          'swipe_to_deliver_order'.tr,
-          style: robotoMedium.copyWith(
-            fontSize: Dimensions.fontSizeLarge,
-            color: Theme.of(context).primaryColor,
-          ),
-        ),
-        dismissThresholds: 0.5,
-        dismissible: false,
-        shimmer: true,
-        width: 1170,
-        height: 60,
-        buttonSize: 50,
-        radius: 10,
-        icon: const _SliderIcon(),
-        isLtr: Get.find<LocalizationController>().isLtr,
-        boxShadow: const BoxShadow(blurRadius: 0),
-        buttonColor: Theme.of(context).primaryColor,
-        backgroundColor: const Color(0xffF4F7FC),
-        baseColor: Theme.of(context).primaryColor,
+        label: 'swipe_to_deliver_order'.tr,
+        style: OrderStatusStyle.of(AppConstants.delivered, dark: dark),
       ),
     );
   }
@@ -363,25 +296,18 @@ class _CompleteDeliveryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(Dimensions.paddingSizeDefault),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 5, spreadRadius: 1)],
-      ),
-      child: Column(
-        children: [
-          if (showDeliveryConfirmImage)
-            const DeliveryConfirmationSection(),
-          SizedBox(height: showDeliveryConfirmImage ? Dimensions.paddingSizeSmall : 0),
-
-          CustomButtonWidget(
-            buttonText: 'complete_delivery'.tr,
-            onPressed: _handleCompleteDelivery,
-          ),
+    return OrderActionPanel(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (showDeliveryConfirmImage) ...[
+          const DeliveryConfirmationSection(),
+          const SizedBox(height: 12),
         ],
-      ),
+
+        CustomButtonWidget(
+          buttonText: 'complete_delivery'.tr,
+          onPressed: _handleCompleteDelivery,
+        ),
+      ]),
     );
   }
 
@@ -402,7 +328,7 @@ class _CompleteDeliveryButton extends StatelessWidget {
         ),
         isScrollControlled: true,
       ).then((isSuccess) {
-        if (isSuccess && (cod || (partialPay && order.payments![1].paymentMethod == 'cash_on_delivery'))) {
+        if (isSuccess == true && (cod || (partialPay && order.payments![1].paymentMethod == 'cash_on_delivery'))) {
           Future.delayed(const Duration(milliseconds: 500), () {
             Get.bottomSheet(
               CollectMoneyDeliverySheetWidget(
@@ -428,20 +354,5 @@ class _CompleteDeliveryButton extends StatelessWidget {
         isScrollControlled: true,
       );
     }
-  }
-}
-
-class _SliderIcon extends StatelessWidget {
-  const _SliderIcon();
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Icon(
-        Get.find<LocalizationController>().isLtr ? Icons.double_arrow_sharp : Icons.keyboard_arrow_left,
-        color: Colors.white,
-        size: 20.0,
-      ),
-    );
   }
 }

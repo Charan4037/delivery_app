@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:sixam_mart_delivery/common/widgets/custom_button_widget.dart';
+import 'package:sixam_mart_delivery/common/widgets/app_dialog_widgets.dart';
+import 'package:sixam_mart_delivery/common/widgets/flow_widgets.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/features/auth/controllers/auth_controller.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/controllers/order_controller.dart';
 import 'package:sixam_mart_delivery/features/profile/controllers/profile_controller.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
 import 'package:sixam_mart_delivery/util/images.dart';
 import 'package:sixam_mart_delivery/util/styles.dart';
 
+/// A confirmation in a bottom sheet: drag handle, tinted badge with the picture, bold title, softer description and two buttons.
 class CustomConfirmationBottomSheet extends StatelessWidget {
   final String? image;
   final String title;
@@ -20,76 +22,49 @@ class CustomConfirmationBottomSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
+
     return GetBuilder<OrderController>(builder: (orderController) {
       return GetBuilder<ProfileController>(builder: (profileController) {
         return GetBuilder<AuthController>(builder: (authController) {
-          return Container(
-            width: context.width,
-            padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
-            decoration: BoxDecoration(
-              color: Get.isDarkMode ? Theme.of(context).scaffoldBackgroundColor : Theme.of(context).cardColor,
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(Dimensions.radiusExtraLarge), topRight: Radius.circular(Dimensions.radiusExtraLarge),
-              ),
+          final bool busy = orderController.isLoading || authController.isLoading || profileController.isLoading;
+
+          return FlowSheet(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(22, 16, 22, 22 + MediaQuery.of(context).padding.bottom),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+
+                AppDialogIconBubble(image: image ?? Images.warning, size: 72),
+                const SizedBox(height: 16),
+
+                Text(title, style: robotoBold.copyWith(fontSize: 19, height: 1.25, color: t.text), textAlign: TextAlign.center),
+                if(description != null && description!.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(description!, style: robotoRegular.copyWith(fontSize: 14.5, height: 1.45, color: t.textMuted), textAlign: TextAlign.center),
+                ],
+                const SizedBox(height: 24),
+
+                buttonWidget ?? (busy ? const AppDialogBusy() : Row(children: [
+
+                  Expanded(child: AppDialogButton(
+                    label: cancelButtonText ?? 'cancel'.tr, kind: AppDialogButtonKind.quiet,
+                    onTap: () => Get.back(),
+                  )),
+                  const SizedBox(width: 12),
+
+                  Expanded(child: AppDialogButton(
+                    label: confirmButtonText ?? 'accept'.tr,
+                    onTap: () {
+                      if(onConfirm != null) {
+                        onConfirm!();
+                      }
+                    },
+                  )),
+
+                ])),
+
+              ]),
             ),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-
-              Container(
-                height: 5, width: 50,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).disabledColor.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(Dimensions.radiusDefault),
-                ),
-              ),
-              const SizedBox(height: Dimensions.paddingSizeLarge),
-
-              Image.asset(
-                image ?? Images.warning, height: 60, width: 60,
-              ),
-              const SizedBox(height: Dimensions.paddingSizeLarge),
-
-              Text(title, style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeLarge), textAlign: TextAlign.center),
-              const SizedBox(height: Dimensions.paddingSizeDefault),
-
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 35),
-                child: Text(
-                  description ?? '',
-                  style: robotoRegular.copyWith(color: Theme.of(context).hintColor), textAlign: TextAlign.center,
-                ),
-              ),
-              const SizedBox(height: 30),
-
-              buttonWidget ?? Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeSmall, vertical: Dimensions.paddingSizeLarge),
-                child: Row(children: [
-
-                  Expanded(
-                    child: CustomButtonWidget(
-                      onPressed: () {
-                        Get.back();
-                      },
-                      buttonText: cancelButtonText ?? 'cancel'.tr,
-                      backgroundColor: Theme.of(context).disabledColor,
-                      fontColor: Theme.of(context).textTheme.bodyLarge!.color,
-                    ),
-                  ),
-                  const SizedBox(width: Dimensions.paddingSizeDefault),
-
-                  Expanded(
-                    child: CustomButtonWidget(
-                      onPressed: () => onConfirm as void Function()?,
-                      isLoading: orderController.isLoading || authController.isLoading || profileController.isLoading,
-                      buttonText: confirmButtonText ?? 'accept'.tr,
-                      backgroundColor: Theme.of(context).primaryColor,
-                    ),
-                  ),
-
-                ]),
-              ),
-
-            ]),
-
           );
         });
       });

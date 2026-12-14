@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 
 class CustomDropdown<T> extends StatefulWidget {
   /// the child widget for the button, this will be ignored if text is supplied
@@ -42,6 +43,7 @@ class CustomDropdownState<T> extends State<CustomDropdown<T?>>
   final LayerLink _layerLink = LayerLink();
   late OverlayEntry _overlayEntry;
   bool _isOpen = false;
+  bool _isClosing = false;
   int _currentIndex = -1;
   late AnimationController _animationController;
   late Animation<double> _expandAnimation;
@@ -64,13 +66,20 @@ class CustomDropdownState<T> extends State<CustomDropdown<T?>>
 
   @override
   void dispose() {
+    // If the screen is closed while the list is open, take the list off the screen too.
+    if (_isOpen) {
+      _overlayEntry.remove();
+      _isOpen = false;
+    }
     _animationController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
     var style = widget.dropdownButtonStyle;
+    final bool hasSelection = _currentIndex >= 0 && _currentIndex < widget.items.length;
     // link the overlay to the button
     return CompositedTransformTarget(
       link: _layerLink,
@@ -79,6 +88,10 @@ class CustomDropdownState<T> extends State<CustomDropdown<T?>>
         height: style.height,
         child: InkWell(
           onTap: _toggleDropdown,
+          borderRadius: BorderRadius.circular(14),
+          hoverColor: t.brand.withValues(alpha: 0.06),
+          highlightColor: t.brand.withValues(alpha: 0.06),
+          splashColor: t.brand.withValues(alpha: 0.1),
           child: Padding(
             padding: const EdgeInsets.all(5),
             child: Row(
@@ -88,15 +101,18 @@ class CustomDropdownState<T> extends State<CustomDropdown<T?>>
               widget.leadingIcon ? TextDirection.rtl : TextDirection.ltr,
               mainAxisSize: MainAxisSize.max,
               children: [
-                if (_currentIndex == -1) ...[
-                  Expanded(child: widget.child),
-                ] else ...[
-                  Expanded(child: widget.items[_currentIndex]),
-                ],
+                // The chosen value (or the hint) stays on one line and ends with "..." when it is too long.
+                Expanded(
+                  child: DefaultTextStyle.merge(
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    child: hasSelection ? widget.items[_currentIndex] : widget.child,
+                  ),
+                ),
                 if (!widget.hideIcon)
                   RotationTransition(
                     turns: _rotateAnimation,
-                    child: widget.icon ?? const Icon(Icons.expand_more),
+                    child: widget.icon ?? Icon(Icons.keyboard_arrow_down_rounded, color: t.chevron),
                   ),
               ],
             ),
@@ -110,78 +126,112 @@ class CustomDropdownState<T> extends State<CustomDropdown<T?>>
     // find the size and position of the current widget
     RenderBox renderBox = context.findRenderObject() as RenderBox;
     var size = renderBox.size;
+    final ProfileTokens t = ProfileTokens.of(context);
 
     var offset = renderBox.localToGlobal(Offset.zero);
     var topOffset = offset.dy + size.height + 5;
     return OverlayEntry(
       // full screen GestureDetector to register when a
       // user has clicked away from the dropdown
-      builder: (context) => GestureDetector(
-        onTap: () => _toggleDropdown(close: true),
-        behavior: HitTestBehavior.translucent,
-        // full screen container to register taps anywhere and close drop down
-        child: SizedBox(
-          height: MediaQuery.of(context).size.height,
-          width: MediaQuery.of(context).size.width,
-          child: Stack(
-            children: [
-              Positioned(
-                left: offset.dx,
-                top: topOffset,
-                width: widget.dropdownStyle.width ?? size.width,
-                child: CompositedTransformFollower(
-                  offset:
-                  widget.dropdownStyle.offset ?? Offset(0, size.height + 5),
-                  link: _layerLink,
-                  showWhenUnlinked: false,
-                  child: Material(
-                    elevation: widget.dropdownStyle.elevation ?? 0,
-                    borderRadius: widget.dropdownStyle.borderRadius ?? BorderRadius.zero,
-                    color: widget.dropdownStyle.color,
-                    child: SizeTransition(
-                      axisAlignment: 1,
-                      sizeFactor: _expandAnimation,
-                      child: ConstrainedBox(
-                        constraints: widget.dropdownStyle.constraints ??
-                            BoxConstraints(
-                              maxHeight: MediaQuery.of(context).size.height -
-                                  topOffset -
-                                  15,
-                            ),
-                        child: ListView(
-                          padding:
-                          widget.dropdownStyle.padding ?? EdgeInsets.zero,
-                          shrinkWrap: true,
-                          children: widget.items.asMap().entries.map((item) {
-                            return InkWell(
-                              onTap: () {
-                                setState(() => _currentIndex = item.key);
-                                widget.onChange!(item.value.value, item.key);
-                                _toggleDropdown();
-                              },
-                              child: item.value,
-                            );
-                          }).toList(),
+      builder: (context) {
+        final MediaQueryData mq = MediaQuery.of(context);
+        // The list is never wider than the screen and is nudged back inside when the button sits near an edge.
+        final double menuWidth = (widget.dropdownStyle.width ?? size.width).clamp(0.0, mq.size.width - 16).toDouble();
+        final Offset followOffset = widget.dropdownStyle.offset ?? Offset(0, size.height + 5);
+        double shiftX = 0;
+        final double globalLeft = offset.dx + followOffset.dx;
+        if (globalLeft + menuWidth > mq.size.width - 8) {
+          shiftX = mq.size.width - 8 - menuWidth - globalLeft;
+        }
+        if (globalLeft + shiftX < 8) {
+          shiftX = 8 - globalLeft;
+        }
+        final double maxMenuHeight = (mq.size.height - topOffset - mq.viewInsets.bottom - mq.padding.bottom - 15)
+            .clamp(80.0, double.infinity).toDouble();
+
+        return GestureDetector(
+          onTap: () => _toggleDropdown(close: true),
+          behavior: HitTestBehavior.translucent,
+          // full screen container to register taps anywhere and close drop down
+          child: SizedBox(
+            height: mq.size.height,
+            width: mq.size.width,
+            child: Stack(
+              children: [
+                Positioned(
+                  left: offset.dx,
+                  top: topOffset,
+                  width: menuWidth,
+                  child: CompositedTransformFollower(
+                    offset: followOffset + Offset(shiftX, 0),
+                    link: _layerLink,
+                    showWhenUnlinked: false,
+                    child: Material(
+                      elevation: widget.dropdownStyle.elevation ?? 6,
+                      shadowColor: Colors.black.withValues(alpha: t.dark ? 0.5 : 0.22),
+                      surfaceTintColor: Colors.transparent,
+                      color: widget.dropdownStyle.color ?? t.card,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: widget.dropdownStyle.borderRadius ?? BorderRadius.circular(14),
+                        side: BorderSide(color: t.cardBorder),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: SizeTransition(
+                        axisAlignment: 1,
+                        sizeFactor: _expandAnimation,
+                        child: ConstrainedBox(
+                          constraints: widget.dropdownStyle.constraints ?? BoxConstraints(maxHeight: maxMenuHeight),
+                          child: ListView(
+                            padding: widget.dropdownStyle.padding ?? const EdgeInsets.symmetric(vertical: 4),
+                            shrinkWrap: true,
+                            children: widget.items.asMap().entries.map((item) {
+                              Widget row = InkWell(
+                                hoverColor: t.brand.withValues(alpha: 0.08),
+                                highlightColor: t.brand.withValues(alpha: 0.08),
+                                splashColor: t.brand.withValues(alpha: 0.12),
+                                onTap: () {
+                                  setState(() => _currentIndex = item.key);
+                                  widget.onChange?.call(item.value.value, item.key);
+                                  _toggleDropdown();
+                                },
+                                child: item.value,
+                              );
+                              // The option that is chosen right now gets the soft green fill.
+                              if (item.key == _currentIndex) {
+                                row = Ink(color: t.tileBg, child: row);
+                              }
+                              return row;
+                            }).toList(),
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
   void _toggleDropdown({bool close = false}) async {
     if (_isOpen || close) {
+      if (_isClosing) return;
+      _isClosing = true;
       await _animationController.reverse();
-      _overlayEntry.remove();
-      setState(() {
+      if (_isOpen) {
+        _overlayEntry.remove();
+      }
+      _isClosing = false;
+      if (mounted) {
+        setState(() {
+          _isOpen = false;
+        });
+      } else {
         _isOpen = false;
-      });
+      }
     } else {
       _overlayEntry = _createOverlayEntry();
       Overlay.of(context).insert(_overlayEntry);

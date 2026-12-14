@@ -1,6 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/services.dart' show MethodChannel;
+import 'package:permission_handler/permission_handler.dart' show openAppSettings;
+import 'package:sixam_mart_delivery/common/widgets/app_dialog_widgets.dart';
+import 'package:sixam_mart_delivery/helper/alarm_sound_helper.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -21,6 +25,7 @@ import 'package:sixam_mart_delivery/helper/route_helper.dart';
 import 'package:sixam_mart_delivery/util/app_constants.dart';
 import 'package:get/get.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'package:sixam_mart_delivery/features/my_account/screens/my_account_screen.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/screens/order_request_screen.dart';
@@ -38,11 +43,88 @@ import 'package:sixam_mart_delivery/util/enums.dart';
 
 class NotificationHelper {
 
+  /// The notification channel every alert (new order, chat message, offers, ...) is shown on.
+  ///
+  /// The server names this channel ("6ammart") inside every push message, so it is the one that must be loud. It used to be
+  /// created first by the background service (low importance, no sound), and Android never lets an app change a channel
+  /// after it exists - so every push could arrive silently. It is now created loud here, before anything else can create it,
+  /// and the background service has its own quiet channel ([serviceChannelId]).
+  static const String alertChannelId = '6ammart';
+  static const String serviceChannelId = '6ammart_service';
+
+  static const MethodChannel _settingsChannel = MethodChannel('delivery/notification_settings');
+  static bool _soundPromptShown = false;
+
+  static Future<void> createAlertChannel(FlutterLocalNotificationsPlugin plugin) async {
+    if(!GetPlatform.isAndroid) {
+      return;
+    }
+    await plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.createNotificationChannel(
+      const AndroidNotificationChannel(
+        alertChannelId, 'Order and message alerts',
+        description: 'New orders, chat messages and other alerts for the delivery man.',
+        importance: Importance.max, playSound: true, enableVibration: true,
+        sound: RawResourceAndroidNotificationSound('notification'),
+      ),
+    );
+  }
+
+  /// True when this phone already has the alert channel in its old quiet form. Android keeps that setting for good, so only
+  /// the delivery man (or reinstalling the app) can switch the sound on - see [openAlertChannelSettings].
+  static Future<bool> isAlertChannelSilent(FlutterLocalNotificationsPlugin plugin) async {
+    if(!GetPlatform.isAndroid) {
+      return false;
+    }
+    try {
+      final List<AndroidNotificationChannel>? channels = await plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.getNotificationChannels();
+      for(final AndroidNotificationChannel channel in channels ?? <AndroidNotificationChannel>[]) {
+        if(channel.id == alertChannelId) {
+          return channel.importance.value < Importance.defaultImportance.value || !channel.playSound;
+        }
+      }
+    }catch(_) {}
+    return false;
+  }
+
+  /// Opens the phone's own settings page of the alert channel (where "Alerting" / "Default" is picked).
+  static Future<void> openAlertChannelSettings() async {
+    try {
+      await _settingsChannel.invokeMethod('openChannel', {'channelId': alertChannelId});
+    }catch(_) {
+      await openAppSettings();
+    }
+  }
+
+  /// Once per app start: if the alert sound is switched off on this phone, say so and offer the shortcut to fix it.
+  static Future<void> askToTurnOnAlertSound(FlutterLocalNotificationsPlugin plugin) async {
+    if(_soundPromptShown || !await isAlertChannelSilent(plugin)) {
+      return;
+    }
+    _soundPromptShown = true;
+    Get.dialog(AppDialogShell(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const AppDialogIconBubble(icon: Icons.notifications_off_rounded),
+        const SizedBox(height: 18),
+        AppDialogTexts(title: 'notification_sound_is_off'.tr, description: 'turn_on_notification_sound_message'.tr),
+        const SizedBox(height: 24),
+        Row(children: [
+          Expanded(child: AppDialogButton(label: 'not_now'.tr, kind: AppDialogButtonKind.quiet, onTap: () => Get.back())),
+          const SizedBox(width: 12),
+          Expanded(child: AppDialogButton(label: 'open_sound_settings'.tr, onTap: () {
+            Get.back();
+            openAlertChannelSettings();
+          })),
+        ]),
+      ]),
+    ));
+  }
+
   static Future<void> initialize(FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin) async {
     var androidInitialize = const AndroidInitializationSettings('notification_icon');
     var iOSInitialize = const DarwinInitializationSettings();
     var initializationsSettings = InitializationSettings(android: androidInitialize, iOS: iOSInitialize);
     flutterLocalNotificationsPlugin.resolvePlatformSpecificImplementation < AndroidFlutterLocalNotificationsPlugin>()!.requestNotificationsPermission();
+    await createAlertChannel(flutterLocalNotificationsPlugin);
     flutterLocalNotificationsPlugin.initialize(initializationsSettings, onDidReceiveNotificationResponse: (load) async{
       try{
         if(load.payload!.isNotEmpty){
@@ -508,8 +590,8 @@ class NotificationHelper {
       if((Get.find<RideController>().ongoingRide ?? []).isEmpty){
         print('======here======1');
         Get.find<RideController>().getPendingRideRequestList(1);
-        AudioPlayer audio = AudioPlayer();
-        audio.play(AssetSource('notification.mp3'));
+        AlarmSound.ring(null);
+        AlarmSound.buzz();
         Get.find<RideController>().setRideId(message.data['ride_request_id']);
         Get.find<RideController>().getRideDetailBeforeAccept(message.data['ride_request_id']).then((value) {
           if (value.statusCode == 200) {
@@ -644,7 +726,7 @@ class NotificationHelper {
 
   static Future<void> showTextNotification(String title, String body, NotificationBodyModel notificationBody, FlutterLocalNotificationsPlugin fln) async {
     const AndroidNotificationDetails androidPlatformChannelSpecifics = AndroidNotificationDetails(
-      '6ammart', AppConstants.appName, playSound: true,
+      alertChannelId, 'Order and message alerts', playSound: true,
       importance: Importance.max, priority: Priority.max, sound: RawResourceAndroidNotificationSound('notification'),
     );
     const NotificationDetails platformChannelSpecifics = NotificationDetails(android: androidPlatformChannelSpecifics);
@@ -657,7 +739,7 @@ class NotificationHelper {
       contentTitle: title, htmlFormatContentTitle: true,
     );
     AndroidNotificationDetails androidPlatformChannelSpecifics = AndroidNotificationDetails(
-      '6ammart', AppConstants.appName, importance: Importance.max,
+      alertChannelId, 'Order and message alerts', importance: Importance.max,
       styleInformation: bigTextStyleInformation, priority: Priority.max, playSound: true,
       sound: const RawResourceAndroidNotificationSound('notification'),
     );
@@ -674,7 +756,7 @@ class NotificationHelper {
       summaryText: body, htmlFormatSummaryText: true,
     );
     final AndroidNotificationDetails androidPlatformChannelSpecifics = AndroidNotificationDetails(
-      '6ammart', AppConstants.appName,
+      alertChannelId, 'Order and message alerts',
       largeIcon: FilePathAndroidBitmap(largeIconPath), priority: Priority.max, playSound: true,
       styleInformation: bigPictureStyleInformation, importance: Importance.max,
       sound: const RawResourceAndroidNotificationSound('notification'),
@@ -761,6 +843,12 @@ Future<void> myBackgroundMessageHandler(RemoteMessage message) async {
     FlutterForegroundTask.initCommunicationPort();
     await _initService();
     await _startService(notificationBody.orderId?.toString(), notificationBody.notificationType!);
+    if(notificationBody.orderId != null) {
+      await rememberPendingAlarm(
+        notificationBody.orderId!, isRequest: notificationBody.notificationType == NotificationType.order_request,
+        hideItemCount: message.data['order_type'] == 'parcel_order' || message.data['order_type'] == 'prescription',
+      );
+    }
   }
 }
 
@@ -769,7 +857,7 @@ Future<void> myBackgroundMessageHandler(RemoteMessage message) async {
 Future<void> _initService() async {
   FlutterForegroundTask.init(
     androidNotificationOptions: AndroidNotificationOptions(
-      channelId: '6ammart',
+      channelId: NotificationHelper.serviceChannelId,
       channelName: 'Foreground Service Notification',
       channelDescription: 'This notification appears when the foreground service is running.',
       onlyAlertOnce: false,
@@ -803,6 +891,72 @@ Future<ServiceRequestResult> _startService(String? orderId, NotificationType not
   }
 }
 
+const String _pendingAlarmKey = 'pending_new_order_alarm';
+
+/// Remembers which order the background alarm is ringing for, so that when the delivery man opens the app (by tapping the alarm
+/// notification, or by hand) the New Order page can open on exactly that order.
+Future<void> rememberPendingAlarm(int orderId, {required bool isRequest, required bool hideItemCount}) async {
+  try {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_pendingAlarmKey, '$orderId|${isRequest ? 1 : 0}|${hideItemCount ? 1 : 0}');
+  } catch(e) {
+    customPrint('Could not remember the ringing order: $e');
+  }
+}
+
+/// The order the background alarm was ringing for (if any). It is read once: reading it forgets it.
+Future<({int orderId, bool isRequest, bool hideItemCount})?> takePendingAlarm() async {
+  try {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.reload();   /// the value was written by the background isolate
+    final String? value = prefs.getString(_pendingAlarmKey);
+    if(value == null) {
+      return null;
+    }
+    await prefs.remove(_pendingAlarmKey);
+    final List<String> parts = value.split('|');
+    final int? id = int.tryParse(parts.first);
+    if(id == null || parts.length < 3) {
+      return null;
+    }
+    return (orderId: id, isRequest: parts[1] == '1', hideItemCount: parts[2] == '1');
+  } catch(e) {
+    customPrint('Could not read the ringing order: $e');
+    return null;
+  }
+}
+
+/// Makes sure the new-order alarm is ringing in the background service - which keeps ringing (with its notification) even when the
+/// app is closed or swiped away. Returns true when it is running (started now, or already running).
+Future<bool> ensureNewOrderAlarm(int orderId, {bool isRequest = true}) async {
+  try {
+    if(await FlutterForegroundTask.isRunningService) {
+      return true;
+    }
+    await _initService();
+    final ServiceRequestResult result = await _startService(orderId.toString(), isRequest ? NotificationType.order_request : NotificationType.order);
+    return result is ServiceRequestSuccess;
+  } catch(e) {
+    customPrint('Could not start new order alarm: $e');
+    return false;
+  }
+}
+
+/// Silences the new-order alarm if it is running. Called when the delivery man answers the order, which is what ends the alarm.
+Future<void> silenceNewOrderAlarm() async {
+  try {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_pendingAlarmKey);
+  } catch(_) {}
+  try {
+    if(await FlutterForegroundTask.isRunningService) {
+      await FlutterForegroundTask.stopService();
+    }
+  } catch(e) {
+    customPrint('Could not stop new order alarm: $e');
+  }
+}
+
 /// Stop Foreground Service
 @pragma('vm:entry-point')
 Future<ServiceRequestResult> stopService() async {
@@ -824,19 +978,29 @@ void startCallback() {
 /// Foreground Service Task Handler
 class MyTaskHandler extends TaskHandler {
   AudioPlayer? _localPlayer;
+  DateTime? _startedAt;
 
-  void _playAudio() {
-    _localPlayer?.play(AssetSource('notification.mp3'));
+  /// A safety net: an alarm nobody answers (the order was answered on another phone, or cancelled) does not ring for ever.
+  static const Duration _longestRing = Duration(minutes: 30);
+
+  /// The alarm: sound (as an alarm, so a phone call or a low media volume does not hold it back) and a buzz.
+  Future<void> _playAudio() async {
+    _localPlayer = await AlarmSound.ring(_localPlayer);
+    AlarmSound.buzz();
   }
 
   @override
   Future<void> onStart(DateTime timestamp, TaskStarter starter) async {
-    _localPlayer = AudioPlayer();
-    _playAudio();
+    _startedAt = timestamp;
+    await _playAudio();
   }
 
   @override
   void onRepeatEvent(DateTime timestamp) {
+    if(_startedAt != null && timestamp.difference(_startedAt!) > _longestRing) {
+      stopService();
+      return;
+    }
     _playAudio();
   }
 

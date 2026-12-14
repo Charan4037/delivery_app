@@ -1,3 +1,4 @@
+import 'package:sixam_mart_delivery/features/dashboard/widgets/new_request_dialog_widget.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
@@ -67,7 +68,8 @@ class ProfileService implements ProfileServiceInterface {
     LocationPermission permission = await Geolocator.requestPermission();
     permission = await Geolocator.checkPermission();
 
-    while(Get.isDialogOpen == true) {
+    /// clears old dialogs before a new permission dialog - but never the New Order page, which must stay until it is answered
+    while(Get.isDialogOpen == true && !NewRequestDialogWidget.isOpen) {
       Get.back();
     }
 

@@ -115,7 +115,11 @@ class OrderRepository implements OrderRepositoryInterface {
   @override
   Future<ResponseModel> acceptOrder(int? orderID) async {
     ResponseModel responseModel;
-    final Position locationResult = await Geolocator.getCurrentPosition();
+    final Position? locationResult = await _currentPosition();
+    if(locationResult == null) {
+      /// no position at all (GPS off, no permission): say so, instead of failing without a word
+      return ResponseModel(false, 'could_not_get_your_location'.tr);
+    }
     Response response = await apiClient.postData(
         AppConstants.acceptOrderUri,
         {
@@ -132,6 +136,18 @@ class OrderRepository implements OrderRepositoryInterface {
       responseModel = ResponseModel(false, response.statusText);
     }
     return responseModel;
+  }
+
+  /// Where the delivery man is now: a fresh GPS fix (waiting at most 10 seconds, so a slow GPS cannot hang the accept), else the
+  /// phone's last known position. The server decides from it whether he is close enough to take the order.
+  Future<Position?> _currentPosition() async {
+    try {
+      return await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 10)));
+    } catch (_) {}
+    try {
+      return await Geolocator.getLastKnownPosition();
+    } catch (_) {}
+    return null;
   }
 
   @override

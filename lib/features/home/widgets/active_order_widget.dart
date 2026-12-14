@@ -6,6 +6,8 @@ import 'package:sixam_mart_delivery/common/widgets/title_widget.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/controllers/order_controller.dart';
 import 'package:sixam_mart_delivery/util/dimensions.dart';
 
+/// "Active order": the section title with the number of running orders (and "See all" when there are several), then the first
+/// running order as a card (or the grey loading card while the list loads). Nothing is shown when there is no running order.
 class ActiveOrderWidget extends StatelessWidget {
   final Function()? onNavigateToOrders;
   const ActiveOrderWidget({super.key, this.onNavigateToOrders});
@@ -17,28 +19,29 @@ class ActiveOrderWidget extends StatelessWidget {
       bool hasActiveOrder = orderController.currentOrderList == null || orderController.currentOrderList!.isNotEmpty;
       bool hasMoreOrder = orderController.currentOrderList != null && orderController.currentOrderList!.length > 1;
 
-      return Container(
-        decoration: BoxDecoration(
-          color: hasActiveOrder? Theme.of(context).primaryColor.withValues(alpha: 0.1) : null,
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeDefault),
-        child: Column(children: [
-          const SizedBox(height: Dimensions.paddingSizeSmall),
+      if(!hasActiveOrder) {
+        return const SizedBox();
+      }
 
-          hasActiveOrder ? TitleWidget(
+      return Padding(
+        padding: const EdgeInsets.only(bottom: Dimensions.paddingSizeLarge),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+
+          TitleWidget(
             title: 'active_order'.tr, showOrderCount: true, orderCount: orderController.currentOrderList?.length ?? 0,
             onTap: hasMoreOrder ? () {
               onNavigateToOrders?.call();
             } : null,
-          ) : const SizedBox(),
-          SizedBox(height: hasActiveOrder ? Dimensions.paddingSizeExtraSmall : 0),
+          ),
+          const SizedBox(height: Dimensions.paddingSizeSmall),
 
           orderController.currentOrderList == null ? OrderShimmerWidget(
             isEnabled: orderController.currentOrderList == null,
-          ) : orderController.currentOrderList!.isNotEmpty ? OrderWidget(
-            orderModel: orderController.currentOrderList![0], isRunningOrder: true, orderIndex: 0, cardWidth: context.width * 0.9,
-          ) : const SizedBox(),
-          SizedBox(height: hasActiveOrder ? Dimensions.paddingSizeDefault : 0),
+          ) : LayoutBuilder(builder: (context, constraints) {
+            return OrderWidget(
+              orderModel: orderController.currentOrderList![0], isRunningOrder: true, orderIndex: 0, cardWidth: constraints.maxWidth,
+            );
+          }),
 
         ]),
       );

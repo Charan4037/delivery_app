@@ -1,17 +1,22 @@
-import 'package:flutter/cupertino.dart';
-import 'package:geolocator/geolocator.dart';
+import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:sixam_mart_delivery/common/widgets/app_dialog_widgets.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_bottom_sheet_widget.dart';
-import 'package:sixam_mart_delivery/common/widgets/custom_button_widget.dart';
-import 'package:sixam_mart_delivery/common/widgets/custom_confirmation_bottom_sheet.dart';
+import 'package:sixam_mart_delivery/common/widgets/flow_widgets.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
+import 'package:sixam_mart_delivery/common/widgets/stroke_icon_widget.dart';
 import 'package:sixam_mart_delivery/features/auth/controllers/auth_controller.dart';
-import 'package:sixam_mart_delivery/features/home/widgets/location_access_dialog.dart';
 import 'package:sixam_mart_delivery/features/language/controllers/language_controller.dart';
 import 'package:sixam_mart_delivery/features/language/widgets/language_bottom_sheet_widget.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/controllers/order_controller.dart';
 import 'package:sixam_mart_delivery/features/profile/controllers/profile_controller.dart';
+import 'package:sixam_mart_delivery/features/profile/helper/online_status_helper.dart';
 import 'package:sixam_mart_delivery/features/profile/widgets/notification_status_change_bottom_sheet.dart';
+import 'package:sixam_mart_delivery/features/profile/widgets/profile_hero_card_widget.dart';
+import 'package:sixam_mart_delivery/features/profile/widgets/profile_icons.dart';
 import 'package:sixam_mart_delivery/features/profile/widgets/profile_level_details_widget.dart';
+import 'package:sixam_mart_delivery/features/profile/widgets/profile_online_status_widget.dart';
+import 'package:sixam_mart_delivery/features/profile/widgets/profile_section_widget.dart';
 import 'package:sixam_mart_delivery/features/refer_and_earn/screens/refer_and_earn_screen.dart';
 import 'package:sixam_mart_delivery/features/ride_module/add_vehicle/screens/vehicle_details_screen.dart';
 import 'package:sixam_mart_delivery/features/ride_module/help_and_support/screens/help_and_support_screen.dart';
@@ -24,18 +29,16 @@ import 'package:sixam_mart_delivery/common/controllers/theme_controller.dart';
 import 'package:sixam_mart_delivery/helper/pusher_helper.dart';
 import 'package:sixam_mart_delivery/helper/route_helper.dart';
 import 'package:sixam_mart_delivery/util/app_constants.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
 import 'package:sixam_mart_delivery/util/enums.dart';
 import 'package:sixam_mart_delivery/util/images.dart';
 import 'package:sixam_mart_delivery/util/styles.dart';
 import 'package:sixam_mart_delivery/common/widgets/confirmation_dialog_widget.dart';
-import 'package:sixam_mart_delivery/common/widgets/custom_image_widget.dart';
-import 'package:sixam_mart_delivery/features/profile/widgets/profile_bg_widget.dart';
-import 'package:sixam_mart_delivery/features/profile/widgets/profile_button_widget.dart';
 import 'package:sixam_mart_delivery/features/profile/widgets/profile_card_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+/// The Profile tab, laid out like the Vendor app's menu: a title, the profile card (photo, name, level, online switch, contact),
+/// two number tiles, then white cards of rows (settings, account, earnings, legal), a quiet Logout and the app version.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -47,6 +50,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late final AppLifecycleListener _listener;
 
   bool isRideActive = AppConstants.appMode == AppMode.ride;
+
+  /// Widest the content gets (centred on tablets and the web build).
+  static const double _maxContentWidth = 760;
 
   @override
   void initState() {
@@ -95,485 +101,318 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Theme.of(context).cardColor,
-      body: GetBuilder<ProfileController>(builder: (profileController) {
+    final ProfileTokens t = ProfileTokens.of(context);
 
-        var config = Get.find<SplashController>().configModel;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: t.dark ? Brightness.light : Brightness.dark,
+        statusBarBrightness: t.dark ? Brightness.dark : Brightness.light,
+      ),
+      child: Scaffold(
+        backgroundColor: t.page,
+        body: GetBuilder<ProfileController>(builder: (profileController) {
 
-        bool showReferAndEarn = profileController.profileModel != null && profileController.profileModel!.earnings == 1
-            && (isRideActive ? (config?.riderReferralData?.referalStatus ?? false) : (config?.dmReferralData?.referalStatus ?? false));
+          var config = Get.find<SplashController>().configModel;
 
+          bool showReferAndEarn = profileController.profileModel != null && profileController.profileModel!.earnings == 1
+              && (isRideActive ? (config?.riderReferralData?.referalStatus ?? false) : (config?.dmReferralData?.referalStatus ?? false));
 
-        return profileController.profileModel == null ? const Center(child: CircularProgressIndicator()) : ProfileBgWidget(
-          backButton: false,
-          circularImage: Container(
-            decoration: BoxDecoration(
-              border: Border.all(width: 2, color: Theme.of(context).cardColor),
-              shape: BoxShape.circle,
-            ),
-            alignment: Alignment.center,
-            child: Stack(
-              alignment: Alignment.bottomCenter,
-              clipBehavior: Clip.none,
-              children: [
-                ClipOval(child: CustomImageWidget(
-                  image: '${profileController.profileModel != null ? profileController.profileModel!.imageFullUrl : ''}',
-                  height: 100, width: 100, fit: BoxFit.cover,
-                )),
+          if(profileController.profileModel == null) {
+            return const Center(child: CircularProgressIndicator());
+          }
 
-                if(isRideActive && config?.riderLevelStatus == 1
-                    && (profileController.levelModel?.data?.currentLevel?.name?.isNotEmpty ?? false)) Positioned(
-                  bottom: -5,
-                  child: InkWell(
-                    onTap: () {
+          final bool hasEarnings = profileController.profileModel!.earnings == 1;
+          final String levelName = (isRideActive && config?.riderLevelStatus == 1) ? (profileController.levelModel?.data?.currentLevel?.name ?? '') : '';
+          final String fullName = '${profileController.profileModel!.fName ?? ''} ${profileController.profileModel!.lName ?? ''}'.trim();
+
+          /// A fixed strip the height of the status bar, so the page never slides underneath the clock / battery icons.
+          return Column(children: [
+            Container(height: MediaQuery.viewPaddingOf(context).top, width: double.infinity, color: t.page),
+
+            Expanded(child: LayoutBuilder(builder: (context, constraints) {
+              final double side = constraints.maxWidth > _maxContentWidth + 32 ? (constraints.maxWidth - _maxContentWidth) / 2 : 16;
+
+              return ListView(
+                physics: const BouncingScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(side, 0, side, 40),
+                children: [
+
+                  /// the title
+                  SizedBox(
+                    height: 56,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text('profile'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: robotoBold.copyWith(fontSize: 22, letterSpacing: -0.2, color: t.text)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+
+                  /// who this is, with the online switch
+                  ProfileHeroCardWidget(
+                    imageUrl: '${profileController.profileModel!.imageFullUrl}',
+                    name: fullName,
+                    phone: profileController.profileModel!.phone ?? '',
+                    email: profileController.profileModel!.email ?? '',
+                    rating: isRideActive ? '${profileController.profileModel!.avgRating}' : '',
+                    ratingNote: isRideActive ? '(${'reviews'.tr} ${profileController.profileModel?.ratingCount})' : '',
+                    levelName: levelName,
+                    onLevelTap: () {
                       Get.find<ProfileController>().getProfileLevelInfo();
-                      Get.bottomSheet(const ProfileLevelDetailsWidget());
+                      showCustomBottomSheet(child: const ProfileLevelDetailsWidget());
                     },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 2,
-                        horizontal: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.orange,
-                        boxShadow: [BoxShadow(color: Colors.grey[Get.isDarkMode ? 850 : 200]!, spreadRadius: 1, blurRadius: 5)],
-                        borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-                      ),
-                      child: Text(profileController.levelModel?.data?.currentLevel?.name ?? '',
-                          style: robotoRegular.copyWith(color: Theme.of(context).cardColor, fontSize: 12)),
+                    child: GetBuilder<RideController>(builder: (rideController) {
+                      return GetBuilder<OrderController>(builder: (orderController) {
+                        bool isRideActive = AppConstants.appMode == AppMode.ride;
+                        bool haveRunningRide = rideController.lastRideDetails != null && rideController.lastRideDetails!.isNotEmpty && rideController.lastRideDetails![0].currentStatus != 'completed' && rideController.lastRideDetails![0].currentStatus != 'cancelled';
+
+                        return ProfileOnlineStatusWidget(
+                          value: profileController.profileModel!.active == 1,
+                          onChanged: (bool isActive) => _onOnlineChanged(profileController, orderController, isRideActive, haveRunningRide, isActive),
+                        );
+                      });
+                    }),
+                  ),
+                  const SizedBox(height: 14),
+
+                  /// the numbers
+                  IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    ProfileCardWidget(title: 'days_since_joining'.tr, data: '${profileController.profileModel!.memberSinceDays}', icon: ProfileIcons.calendar),
+                    const SizedBox(width: 12),
+                    isRideActive
+                        ? ProfileCardWidget(title: 'total_ride'.tr, data: profileController.profileModel!.totalRides.toString(), icon: ProfileIcons.route)
+                        : ProfileCardWidget(title: 'order_completed'.tr, data: profileController.profileModel!.orderCount.toString(), icon: ProfileIcons.package),
+                  ])),
+                  const SizedBox(height: 22),
+
+                  /// how the app behaves
+                  ProfileSectionWidget(rows: [
+
+                    ProfileRowWidget(
+                      icon: ProfileIcons.moon, title: 'dark_mode'.tr,
+                      trailing: ProfileSwitch(value: Get.isDarkMode, onChanged: () => Get.find<ThemeController>().toggleTheme()),
+                      onTap: () => Get.find<ThemeController>().toggleTheme(),
                     ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          mainWidget: SingleChildScrollView(physics: const BouncingScrollPhysics(), child: Center(child: Container(
-            width: 1170, color: Theme.of(context).cardColor,
-            padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
-            child: Column(children: [
 
-              Text(
-                '${profileController.profileModel!.fName} ${profileController.profileModel!.lName}',
-                style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeLarge),
-              ),
-              const SizedBox(height: 5),
-              if(isRideActive) Row( mainAxisSize: MainAxisSize.min, children: [
-                Text('${profileController.profileModel!.avgRating.toString()} ',),
+                    GetBuilder<AuthController>(builder: (authController) {
+                      return ProfileRowWidget(
+                        icon: ProfileIcons.bell, title: 'system_notification'.tr,
+                        trailing: ProfileSwitch(value: authController.notification, onChanged: () => showCustomBottomSheet(child: const NotificationStatusChangeBottomSheet())),
+                        onTap: () => showCustomBottomSheet(child: const NotificationStatusChangeBottomSheet()),
+                      );
+                    }),
 
-                const Icon(Icons.star_rounded, color: Colors.orange, size: 16),
-
-                Text('(${'reviews'.tr} ${profileController.profileModel?.ratingCount})', style: robotoRegular.copyWith(color: Theme.of(context).hintColor.withValues(alpha: 0.5))),
-                const SizedBox(width: Dimensions.paddingSizeExtraSmall),
-              ]),
-              const SizedBox(height: 15),
-
-              Row(children: [
-                ProfileCardWidget(title: 'days_since_joining'.tr, data: '${profileController.profileModel!.memberSinceDays}'),
-                const SizedBox(width: Dimensions.paddingSizeSmall),
-                isRideActive
-                    ? ProfileCardWidget(title: 'total_ride'.tr, data: profileController.profileModel!.totalRides.toString())
-                    : ProfileCardWidget(title: 'order_completed'.tr, data: profileController.profileModel!.orderCount.toString()),
-              ]),
-              const SizedBox(height: 30),
-
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: Dimensions.paddingSizeSmall,
-                  vertical: Dimensions.paddingSizeExtraSmall,
-                ),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor,
-                  borderRadius: BorderRadius.circular(5),
-                  boxShadow: [BoxShadow(color: Colors.grey[Get.isDarkMode ? 850 : 200]!, spreadRadius: 1, blurRadius: 5)],
-                ),
-                child: Row(children: [
-
-                  Image.asset(Images.online, height: 25, width: 25, color: Theme.of(context).disabledColor),
-                  const SizedBox(width: Dimensions.paddingSizeSmall),
-
-                  Expanded(child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('online_status'.tr, style: robotoRegular),
-                      Text('manage_your_delivery_availability'.tr, style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeSmall, color: Theme.of(context).disabledColor)),
-                    ],
-                  )),
-
-                  GetBuilder<ProfileController>(builder: (profileController) {
-                    return GetBuilder<RideController>(builder: (rideController) {
-                        return GetBuilder<OrderController>(builder: (orderController) {
-                          bool isRideActive = AppConstants.appMode == AppMode.ride;
-                          bool haveRunningRide = rideController.lastRideDetails != null && rideController.lastRideDetails!.isNotEmpty && rideController.lastRideDetails![0].currentStatus != 'completed' && rideController.lastRideDetails![0].currentStatus != 'cancelled';
-                          return (profileController.profileModel != null) ? Transform.scale(
-                            scale: 0.7,
-                            child: CupertinoSwitch(
-                              value: profileController.profileModel!.active == 1,
-                              activeTrackColor: Theme.of(context).primaryColor,
-                              inactiveTrackColor: Theme.of(context).primaryColor.withValues(alpha: 0.5),
-                              onChanged: (bool isActive) async {
-                                if(!isRideActive && !isActive && (orderController.currentOrderList?.isNotEmpty ?? false)) {
-                                  showCustomBottomSheet(
-                                    child: CustomConfirmationBottomSheet(
-                                      title: 'you_cant_go_offline'.tr,
-                                      description: 'you_can_not_go_offline_now'.tr,
-                                      buttonWidget: Padding(
-                                        padding: const EdgeInsets.only(bottom: 20, top: 10),
-                                        child: CustomButtonWidget(
-                                          width: 150,
-                                          onPressed: () {
-                                            Get.back();
-                                          },
-                                          buttonText: 'okay'.tr,
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                } else if(isRideActive && !isActive && haveRunningRide) {
-                                  showCustomBottomSheet(
-                                    child: CustomConfirmationBottomSheet(
-                                      title: 'you_cant_go_offline'.tr,
-                                      description: 'you_can_not_go_offline_now_for_ride'.tr,
-                                      buttonWidget: Padding(
-                                        padding: const EdgeInsets.only(bottom: 20, top: 10),
-                                        child: CustomButtonWidget(
-                                          width: 150,
-                                          onPressed: () {
-                                            Get.back();
-                                          },
-                                          buttonText: 'okay'.tr,
-                                        ),
-                                      ),
-                                    ),
-                                  );
-
-                                } else {
-                                  if(!isActive) {
-                                    showCustomBottomSheet(
-                                      child: CustomConfirmationBottomSheet(
-                                        title: 'go_offline'.tr,
-                                        description: 'are_you_sure_to_offline'.tr,
-                                        image: Images.dmOfflineIcon,
-                                        buttonWidget: Padding(
-                                          padding: const EdgeInsets.only(
-                                            left: 40, right: 40, bottom: 20, top: 10,
-                                          ),
-                                          child: Row(children: [
-
-                                            Expanded(
-                                              child: CustomButtonWidget(
-                                                onPressed: () {
-                                                  profileController.updateActiveStatus();
-                                                },
-                                                buttonText: 'yes_proceed'.tr,
-                                              ),
-                                            ),
-                                            const SizedBox(width: Dimensions.paddingSizeDefault),
-
-                                            Expanded(
-                                              child: CustomButtonWidget(
-                                                onPressed: () {
-                                                  Get.back();
-                                                },
-                                                buttonText: 'cancel'.tr,
-                                                backgroundColor: Theme.of(context).disabledColor.withValues(alpha: 0.1),
-                                                fontColor: Theme.of(context).disabledColor,
-                                                isBorder: true,
-                                              ),
-                                            ),
-
-                                          ]),
-                                        ),
-                                      ),
-                                    );
-                                  }else {
-                                    LocationPermission permission = await Geolocator.checkPermission();
-                                    if(permission == LocationPermission.denied || permission == LocationPermission.deniedForever || (GetPlatform.isIOS ? false : permission == LocationPermission.whileInUse)) {
-                                      _checkPermission(() => profileController.updateActiveStatus());
-                                    }else {
-                                      profileController.updateActiveStatus();
-                                    }
-                                  }
-                                }
-                              },
-                            ),
-                          ) : const SizedBox();
-                        });
-                      }
-                    );
-                  }),
-                ]),
-              ),
-              const SizedBox(height: Dimensions.paddingSizeSmall),
-
-              ProfileButtonWidget(icon: Icons.dark_mode_outlined, title: 'dark_mode'.tr, isButtonActive: Get.isDarkMode, onTap: () {
-                Get.find<ThemeController>().toggleTheme();
-              }),
-              const SizedBox(height: Dimensions.paddingSizeSmall),
-
-              GetBuilder<AuthController>(builder: (authController) {
-                return ProfileButtonWidget(
-                  iconImage: Images.settingIcon,
-                  title: 'system_notification'.tr,
-                  isButtonActive: authController.notification, onTap: () {
-                  showCustomBottomSheet(child: const NotificationStatusChangeBottomSheet());
-                  },
-                );
-              }),
-              const SizedBox(height: Dimensions.paddingSizeSmall),
-
-              GetPlatform.isAndroid ? InkWell(
-                onTap: () {
-                  showBgNotificationBottomSheet(profileController.backgroundNotification);
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: Dimensions.paddingSizeSmall,
-                    vertical: Dimensions.paddingSizeExtraSmall,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).cardColor,
-                    borderRadius: BorderRadius.circular(5),
-                    boxShadow: [BoxShadow(color: Colors.grey[Get.isDarkMode ? 850 : 200]!, spreadRadius: 1, blurRadius: 5)],
-                  ),
-                  child: Row(children: [
-
-                    Image.asset(Images.notificationBall, height: 25, width: 25, color: Theme.of(context).disabledColor),
-                    const SizedBox(width: Dimensions.paddingSizeSmall),
-
-                    Expanded(child: Text('background_notification'.tr, style: robotoRegular)),
-
-                    Transform.scale(
-                      scale: 0.7,
-                      child: CupertinoSwitch(
-                        value: profileController.backgroundNotification,
-                        activeTrackColor: Theme.of(context).primaryColor,
-                        inactiveTrackColor: Theme.of(context).primaryColor.withValues(alpha: 0.5),
-                        onChanged: (bool isActive) {
-                          showBgNotificationBottomSheet(profileController.backgroundNotification);
-                        },
-                      ),
+                    if(GetPlatform.isAndroid) ProfileRowWidget(
+                      icon: ProfileIcons.bellRing, title: 'background_notification'.tr,
+                      trailing: ProfileSwitch(value: profileController.backgroundNotification, onChanged: () => showBgNotificationBottomSheet(profileController.backgroundNotification)),
+                      onTap: () => showBgNotificationBottomSheet(profileController.backgroundNotification),
                     ),
+
+                    ProfileRowWidget(
+                      icon: ProfileIcons.language, title: 'language'.tr,
+                      trailing: const ProfileLanguagePill(),
+                      onTap: () => _manageLanguageFunctionality(),
+                    ),
+
                   ]),
-                ),
-              ) : SizedBox(),
-              SizedBox(height: GetPlatform.isAndroid ? Dimensions.paddingSizeSmall : 0),
+                  const SizedBox(height: 22),
 
-              if(profileController.profileModel?.vehicle != null && isRideActive) Padding(
-                padding: const EdgeInsets.only(bottom: Dimensions.paddingSizeSmall),
-                child: ProfileButtonWidget(iconImage: Images.car, title: 'vehicle_details'.tr, onTap: () {
-                  Get.to(()=>  VehicleDetailsScreen());
-                }),
-              ),
+                  /// the account and the things a delivery man does
+                  ProfileSectionWidget(title: 'account_information'.tr, rows: [
 
-              ProfileButtonWidget(iconImage: Images.security, title: 'change_password'.tr, onTap: () {
-                Get.toNamed(RouteHelper.getResetPasswordRoute('', '', 'password-change'));
-              }),
-              const SizedBox(height: Dimensions.paddingSizeSmall),
+                    ProfileRowWidget(
+                      icon: ProfileIcons.user, title: 'edit_profile'.tr, trailing: const ProfileChevron(),
+                      onTap: () => Get.toNamed(RouteHelper.getUpdateProfileRoute()),
+                    ),
 
-              ProfileButtonWidget(iconImage: Images.message, title: 'conversation'.tr, onTap: () {
-                Get.toNamed(RouteHelper.getConversationListRoute());
-              }),
-              const SizedBox(height: Dimensions.paddingSizeSmall),
+                    ProfileRowWidget(
+                      icon: ProfileIcons.lock, title: 'change_password'.tr, trailing: const ProfileChevron(),
+                      onTap: () => Get.toNamed(RouteHelper.getResetPasswordRoute('', '', 'password-change')),
+                    ),
 
-              ProfileButtonWidget(iconImage: Images.translation, title: 'language'.tr, onTap: () {
-                _manageLanguageFunctionality();
-              }),
-              const SizedBox(height: Dimensions.paddingSizeSmall),
+                    if(profileController.profileModel?.vehicle != null && isRideActive) ProfileRowWidget(
+                      icon: ProfileIcons.car, title: 'vehicle_details'.tr, trailing: const ProfileChevron(),
+                      onTap: () => Get.to(()=> VehicleDetailsScreen()),
+                    ),
 
-              ProfileButtonWidget(iconImage: Images.editUser, title: 'edit_profile'.tr, onTap: () {
-                Get.toNamed(RouteHelper.getUpdateProfileRoute());
-              }),
-              const SizedBox(height: Dimensions.paddingSizeSmall),
+                    ProfileRowWidget(
+                      icon: ProfileIcons.conversations, title: 'conversation'.tr, trailing: const ProfileChevron(),
+                      onTap: () => Get.toNamed(RouteHelper.getConversationListRoute()),
+                    ),
 
-              if(isRideActive) Padding(
-                padding: const EdgeInsets.only(bottom: Dimensions.paddingSizeSmall),
-                child: ProfileButtonWidget(iconImage: Images.noReview, title: 'my_reviews'.tr, onTap: () {
-                  Get.to(()=> const ReviewScreen());
-                }),
-              ),
+                    if(isRideActive) ProfileRowWidget(
+                      icon: ProfileIcons.reviews, title: 'my_reviews'.tr, trailing: const ProfileChevron(),
+                      onTap: () => Get.to(()=> const ReviewScreen()),
+                    ),
 
-              if(isRideActive) Padding(
-                padding: const EdgeInsets.only(bottom: Dimensions.paddingSizeSmall),
-                child: ProfileButtonWidget(iconImage: Images.leaderBoardIcon, title: 'leader_board'.tr, onTap: () {
-                  Get.to(()=> const LeaderboardScreen());
-                }),
-              ),
+                    if(isRideActive) ProfileRowWidget(
+                      icon: ProfileIcons.trophy, title: 'leader_board'.tr, trailing: const ProfileChevron(),
+                      onTap: () => Get.to(()=> const LeaderboardScreen()),
+                    ),
 
-              if(isRideActive) Padding(
-                padding: const EdgeInsets.only(bottom: Dimensions.paddingSizeSmall),
-                child: ProfileButtonWidget(iconImage: Images.support, title: 'help_and_support'.tr, onTap: () {
-                  Get.to(()=> const HelpAndSupportScreen());
-                }),
-              ),
+                    if(isRideActive) ProfileRowWidget(
+                      icon: ProfileIcons.support, title: 'help_and_support'.tr, trailing: const ProfileChevron(),
+                      onTap: () => Get.to(()=> const HelpAndSupportScreen()),
+                    ),
 
-              (profileController.profileModel != null && profileController.profileModel!.earnings == 1 && AppConstants.appMode == AppMode.delivery) && !isRideActive ? Padding(
-                padding: const EdgeInsets.only(bottom: Dimensions.paddingSizeSmall),
-                child: ProfileButtonWidget(iconImage: Images.earning, title: 'my_earning'.tr, onTap: () {
-                  Get.toNamed(RouteHelper.getMyEarningRoute());
-                }),
-              ) : const SizedBox(),
+                    if(isRideActive) ProfileRowWidget(
+                      icon: ProfileIcons.safety, title: 'safety'.tr, trailing: const ProfileChevron(),
+                      onTap: () => Get.to(()=> const SafetyPolicyScreen()),
+                    ),
 
-              (profileController.profileModel != null && profileController.profileModel!.earnings == 1) ? Padding(
-                padding: const EdgeInsets.only(bottom: Dimensions.paddingSizeSmall),
-                child: ProfileButtonWidget(iconImage: Images.earningReport, title: 'earning_report'.tr, onTap: () {
-                  Get.toNamed(RouteHelper.getEarningReportRoute());
-                }),
-              ) : const SizedBox(),
+                  ]),
+                  const SizedBox(height: 22),
 
-              (profileController.profileModel != null && profileController.profileModel!.earnings == 1) ? Padding(
-                padding: const EdgeInsets.only(bottom: Dimensions.paddingSizeSmall),
-                child: ProfileButtonWidget(iconImage: Images.emptyWallet, title: 'my_account'.tr, onTap: () {
-                  Get.toNamed(RouteHelper.getMyAccountRoute());
-                }),
-              ) : const SizedBox(),
+                  /// the money
+                  ProfileSectionWidget(title: 'earnings'.tr, rows: [
 
-              Padding(
-                padding: const EdgeInsets.only(bottom: Dimensions.paddingSizeSmall),
-                child: ProfileButtonWidget(icon: Icons.money, title: 'withdraw_method'.tr, onTap: () {
-                  Get.toNamed(RouteHelper.getWithdrawMethodRoute());
-                }),
-              ),
+                    if(hasEarnings && AppConstants.appMode == AppMode.delivery && !isRideActive) ProfileRowWidget(
+                      icon: ProfileIcons.wallet, title: 'my_earning'.tr, trailing: const ProfileChevron(),
+                      onTap: () => Get.toNamed(RouteHelper.getMyEarningRoute()),
+                    ),
 
-              if(Get.find<SplashController>().configModel?.disbursementType == 'automated' && profileController.profileModel != null && profileController.profileModel!.type != 'store_wise' && profileController.profileModel!.earnings != 0)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: Dimensions.paddingSizeSmall),
-                  child: ProfileButtonWidget(icon: Icons.payments, title: 'disbursement'.tr, onTap: () {
-                    Get.toNamed(RouteHelper.getDisbursementRoute());
+                    if(hasEarnings) ProfileRowWidget(
+                      icon: ProfileIcons.reports, title: 'earning_report'.tr, trailing: const ProfileChevron(),
+                      onTap: () => Get.toNamed(RouteHelper.getEarningReportRoute()),
+                    ),
+
+                    if(hasEarnings) ProfileRowWidget(
+                      icon: ProfileIcons.disbursement, title: 'my_account'.tr, trailing: const ProfileChevron(),
+                      onTap: () => Get.toNamed(RouteHelper.getMyAccountRoute()),
+                    ),
+
+                    ProfileRowWidget(
+                      icon: ProfileIcons.banknote, title: 'withdraw_method'.tr, trailing: const ProfileChevron(),
+                      onTap: () => Get.toNamed(RouteHelper.getWithdrawMethodRoute()),
+                    ),
+
+                    if(config?.disbursementType == 'automated' && profileController.profileModel!.type != 'store_wise' && profileController.profileModel!.earnings != 0)
+                      ProfileRowWidget(
+                        icon: ProfileIcons.pending, title: 'disbursement'.tr, trailing: const ProfileChevron(),
+                        onTap: () => Get.toNamed(RouteHelper.getDisbursementRoute()),
+                      ),
+
+                    if(showReferAndEarn) ProfileRowWidget(
+                      icon: ProfileIcons.gift, title: 'refer_and_earn'.tr, trailing: const ProfileChevron(),
+                      onTap: () => Get.to(()=> const ReferAndEarnScreen()),
+                    ),
+
+                  ]),
+                  const SizedBox(height: 22),
+
+                  /// the rules, and the dangerous one
+                  ProfileSectionWidget(rows: [
+
+                    ProfileRowWidget(
+                      icon: ProfileIcons.terms, title: 'terms_condition'.tr, trailing: const ProfileChevron(),
+                      onTap: () => Get.toNamed(RouteHelper.getTermsRoute()),
+                    ),
+
+                    ProfileRowWidget(
+                      icon: ProfileIcons.privacy, title: 'privacy_policy'.tr, trailing: const ProfileChevron(),
+                      onTap: () => Get.toNamed(RouteHelper.getPrivacyRoute()),
+                    ),
+
+                    ProfileRowWidget(
+                      icon: ProfileIcons.trash, title: 'delete_account'.tr, danger: true, trailing: const ProfileChevron(),
+                      onTap: () {
+                        Get.dialog(ConfirmationDialogWidget(icon: Images.warning, title: 'are_you_sure_to_delete_account'.tr,
+                          description: 'it_will_remove_your_all_information'.tr, isLogOut: true,
+                          onYesPressed: () => profileController.deleteDriver()),
+                          useSafeArea: false,
+                        );
+                      },
+                    ),
+
+                  ]),
+                  const SizedBox(height: 22),
+
+                  ProfileLogoutWidget(onLogout: () {
+                    Get.back();
+                    Get.dialog(ConfirmationDialogWidget(icon: Images.support, description: 'are_you_sure_to_logout'.tr, isLogOut: true, onYesPressed: () {
+                      PusherHelper().pusherDisconnectPusher();
+                      Get.find<AuthController>().clearSharedData();
+                      Get.find<ProfileController>().stopLocationRecord();
+                      Get.offAllNamed(RouteHelper.getSignInRoute());
+                    }));
                   }),
-                ),
 
-              if(showReferAndEarn)Padding(
-                padding: const EdgeInsets.only(bottom: Dimensions.paddingSizeSmall),
-                child: ProfileButtonWidget(iconImage: Images.earning, title: 'refer_and_earn'.tr, onTap: () {
-                  Get.to(()=> const ReferAndEarnScreen());
-                }),
-              ),
-
-              if(isRideActive) Padding(
-                padding: const EdgeInsets.only(bottom: Dimensions.paddingSizeSmall),
-                child: ProfileButtonWidget(iconImage: Images.shieldTick, title: 'safety'.tr, onTap: () {
-                  Get.to(()=> const SafetyPolicyScreen());
-                }),
-              ),
-
-              ProfileButtonWidget(iconImage: Images.document, title: 'terms_condition'.tr, onTap: () {
-                Get.toNamed(RouteHelper.getTermsRoute());
-              }),
-              const SizedBox(height: Dimensions.paddingSizeSmall),
-
-              ProfileButtonWidget(iconImage: Images.document, title: 'privacy_policy'.tr, onTap: () {
-                Get.toNamed(RouteHelper.getPrivacyRoute());
-              }),
-              const SizedBox(height: Dimensions.paddingSizeSmall),
-
-              ProfileButtonWidget(
-                iconImage: Images.trash, title: 'delete_account'.tr,
-                onTap: () {
-                  Get.dialog(ConfirmationDialogWidget(icon: Images.warning, title: 'are_you_sure_to_delete_account'.tr,
-                    description: 'it_will_remove_your_all_information'.tr, isLogOut: true,
-                    onYesPressed: () => profileController.deleteDriver()),
-                    useSafeArea: false,
-                  );
-                },
-              ),
-              const SizedBox(height: Dimensions.paddingSizeSmall),
-
-              ProfileButtonWidget(icon: Icons.logout, title: 'logout'.tr, onTap: () {
-                Get.back();
-                Get.dialog(ConfirmationDialogWidget(icon: Images.support, description: 'are_you_sure_to_logout'.tr, isLogOut: true, onYesPressed: () {
-                  PusherHelper().pusherDisconnectPusher();
-                  Get.find<AuthController>().clearSharedData();
-                  Get.find<ProfileController>().stopLocationRecord();
-                  Get.offAllNamed(RouteHelper.getSignInRoute());
-                }));
-              }),
-              const SizedBox(height: Dimensions.paddingSizeLarge),
-
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text('${'version'.tr}:', style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeExtraSmall)),
-                const SizedBox(width: Dimensions.paddingSizeExtraSmall),
-                Text(AppConstants.appVersion.toString(), style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeExtraSmall)),
-              ]),
-
-            ]),
-          ))),
-        );
-      }),
+                ],
+              );
+            })),
+          ]);
+        }),
+      ),
     );
   }
 
+  /// What the online switch does is shared with the Home card - see [OnlineStatusHelper].
+  Future<void> _onOnlineChanged(ProfileController profileController, OrderController orderController, bool isRideActive, bool haveRunningRide, bool isActive) => OnlineStatusHelper.change(isActive);
+
   void showBgNotificationBottomSheet(bool allow) {
-    Get.bottomSheet(Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: const BorderRadius.only(topLeft: Radius.circular(Dimensions.radiusExtraLarge), topRight: Radius.circular(Dimensions.radiusExtraLarge)),
-      ),
-      padding: const EdgeInsets.all(Dimensions.paddingSizeDefault),
-      child: SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-            
-          Container(
-            height: 5, width: 50,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(Dimensions.radiusLarge),
-              color: Theme.of(context).disabledColor,
-            ),
-          ),
-          const SizedBox(height: Dimensions.paddingSizeLarge),
-            
-          Text(
-            '${!allow ? 'allow'.tr : 'disable'.tr} ${AppConstants.appName} ${!allow ? 'to_run_notification_in_background'.tr : 'from_running_notification_in_background'.tr}',
-            textAlign: TextAlign.center,
-            style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeLarge),
-          ),
-            
-          Text(
-            allow ? '(${AppConstants.appName} -> Battery -> Select Optimized or any Recommended)' : 'Or (${AppConstants.appName} ->  Battery -> No restriction)',
-            textAlign: TextAlign.center,
-            style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeSmall, color: Theme.of(context).primaryColor),
-          ),
-          const SizedBox(height: Dimensions.paddingSizeLarge),
-            
-          _InfoText(text: "you_will_be_able_to_get_order_notification_even_if_you_are_not_in_the_app".tr),
-          _InfoText(text: "${AppConstants.appName} ${!allow ? 'will_run_notification_service_in_the_background_always'.tr : 'will_not_run_notification_service_in_the_background_always'.tr}"),
-          _InfoText(text: !allow ? "notification_will_always_send_alert_from_the_background".tr : 'notification_will_not_always_send_alert_from_the_background'.tr),
-          const SizedBox(height: 20.0),
-            
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text("cancel".tr, style: robotoMedium),
+    final ProfileTokens t = ProfileTokens.of(context);
+    const RoundedRectangleBorder shape = RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24)));
+
+    Get.bottomSheet(
+      ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.9),
+        child: FlowSheet(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + MediaQuery.of(context).padding.bottom),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+
+              const Center(child: AppDialogIconBubble(icon: Icons.notifications_active_outlined, size: 72, tone: AppDialogTone.info)),
+              const SizedBox(height: 16),
+
+              Text(
+                '${!allow ? 'allow'.tr : 'disable'.tr} ${AppConstants.appName} ${!allow ? 'to_run_notification_in_background'.tr : 'from_running_notification_in_background'.tr}',
+                textAlign: TextAlign.center,
+                style: robotoBold.copyWith(fontSize: 18, height: 1.3, color: t.text),
               ),
-              const SizedBox(width: Dimensions.paddingSizeSmall),
-            
-              ElevatedButton(
-                onPressed: () async {
-                  if(await Permission.ignoreBatteryOptimizations.status.isGranted) {
-                    openAppSettings();
-                  } else {
-                    await Permission.ignoreBatteryOptimizations.request();
-                  }
-                  Get.back();
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context).primaryColor,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8.0),
-                  ),
-                ),
-                child: Text(
-                  "okay".tr,
-                  style: robotoMedium.copyWith(color: Theme.of(context).cardColor),
-                ),
+              const SizedBox(height: 6),
+
+              Text(
+                allow ? '(${AppConstants.appName} -> Battery -> Select Optimized or any Recommended)' : 'Or (${AppConstants.appName} ->  Battery -> No restriction)',
+                textAlign: TextAlign.center,
+                style: robotoMedium.copyWith(fontSize: 12.5, height: 1.4, color: t.brandDark),
               ),
-            ],
+              const SizedBox(height: 18),
+
+              _InfoText(text: "you_will_be_able_to_get_order_notification_even_if_you_are_not_in_the_app".tr),
+              _InfoText(text: "${AppConstants.appName} ${!allow ? 'will_run_notification_service_in_the_background_always'.tr : 'will_not_run_notification_service_in_the_background_always'.tr}"),
+              _InfoText(text: !allow ? "notification_will_always_send_alert_from_the_background".tr : 'notification_will_not_always_send_alert_from_the_background'.tr),
+              const SizedBox(height: 10),
+
+              Row(children: [
+
+                Expanded(child: AppDialogButton(
+                  label: 'cancel'.tr, kind: AppDialogButtonKind.quiet,
+                  onTap: () => Navigator.pop(context),
+                )),
+                const SizedBox(width: 12),
+
+                Expanded(child: AppDialogButton(
+                  label: 'okay'.tr,
+                  onTap: () async {
+                    if(await Permission.ignoreBatteryOptimizations.status.isGranted) {
+                      openAppSettings();
+                    } else {
+                      await Permission.ignoreBatteryOptimizations.request();
+                    }
+                    Get.back();
+                  },
+                )),
+
+              ]),
+            ]),
           ),
-        ]),
+        ),
       ),
-    ), isScrollControlled: true).then((value) {
+      isScrollControlled: true, backgroundColor: t.card, shape: shape, clipBehavior: Clip.antiAlias,
+    ).then((value) {
       checkBatteryPermission();
     });
   }
@@ -582,11 +421,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     Get.find<LocalizationController>().saveCacheLanguage(null);
     Get.find<LocalizationController>().searchSelectedLanguage();
 
+    final ProfileTokens t = ProfileTokens.of(context);
+
     showModalBottomSheet(
       isScrollControlled: true, useRootNavigator: true, context: Get.context!,
-      backgroundColor: Colors.white,
+      backgroundColor: t.card,
+      clipBehavior: Clip.antiAlias,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.only(topLeft: Radius.circular(Dimensions.radiusExtraLarge), topRight: Radius.circular(Dimensions.radiusExtraLarge)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (context) {
         return ConstrainedBox(
@@ -597,54 +439,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ).then((value) => Get.find<LocalizationController>().setLanguage(Get.find<LocalizationController>().getCacheLocaleFromSharedPref()));
   }
 
-  void _checkPermission(Function callback) async {
-    LocationPermission permission = await Geolocator.requestPermission();
-    permission = await Geolocator.checkPermission();
-
-    while(Get.isDialogOpen == true) {
-      Get.back();
-    }
-
-    if(permission == LocationPermission.denied) {
-      Get.dialog(LocationAccessDialog(onConfirm: () async {
-        Get.back();
-        final perm = await Geolocator.requestPermission();
-        if(perm == LocationPermission.deniedForever) await Geolocator.openAppSettings();
-        if(GetPlatform.isAndroid) _checkPermission(callback);
-      }));
-    }else if(permission == LocationPermission.deniedForever || (GetPlatform.isIOS ? false : permission == LocationPermission.whileInUse)) {
-      Get.dialog(LocationAccessDialog(onConfirm: () async {
-        Get.back();
-        await Geolocator.openAppSettings();
-        Future.delayed(const Duration(seconds: 3), () {
-          if(GetPlatform.isAndroid) _checkPermission(callback);
-        });
-      },
-      ));
-    }else {
-      callback();
-    }
-  }
-
 }
 
+/// One line of the background-notification sheet: a soft box with a green tick and the sentence.
 class _InfoText extends StatelessWidget {
   final String text;
   const _InfoText({required this.text});
 
   @override
   Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
+
     return Container(
-      padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
-      margin: const EdgeInsets.only(bottom: Dimensions.paddingSizeSmall),
+      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: Theme.of(context).disabledColor.withValues(alpha: 0.2),
-        borderRadius: BorderRadius.circular(8.0),
+        color: t.neutralTileBg, borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: t.cardBorder),
       ),
-      child: Text(
-        text,
-        style: robotoRegular,
-      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: StrokeIconWidget(ProfileIcons.check, size: 18, color: t.brandDark, strokeWidth: 2.4),
+        ),
+        const SizedBox(width: 10),
+        Expanded(child: Text(text, style: robotoRegular.copyWith(fontSize: 14, height: 1.4, color: t.textSecondary))),
+      ]),
     );
   }
 }

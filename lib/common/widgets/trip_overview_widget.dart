@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:sixam_mart_delivery/common/widgets/drop_down_widget.dart';
+import 'package:sixam_mart_delivery/common/widgets/flow_widgets.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/common/widgets/title_widget.dart';
 import 'package:sixam_mart_delivery/common/widgets/chart_widget.dart';
 import 'package:sixam_mart_delivery/features/ride_module/review/screens/review_screen.dart';
@@ -9,65 +11,48 @@ import 'package:sixam_mart_delivery/helper/price_converter_helper.dart';
 import 'package:sixam_mart_delivery/util/dimensions.dart';
 import 'package:sixam_mart_delivery/util/styles.dart';
 
+/// The trips overview: the title with a soft green period chooser on the right, the chart, and the report numbers as tidy
+/// rounded cards (label on the left, number on the right).
 class TripOverviewWidget extends StatelessWidget {
   final TripController tripController;
   const TripOverviewWidget({super.key, required this.tripController});
 
   @override
   Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
+
     return SingleChildScrollView(
       child: GetBuilder<TripController>(builder: (tripController) {
-        return Stack(children: [
-          Column(children: [
-            const SizedBox(height: 80),
+        return Column(children: [
 
-            const SizedBox(height: 220, child: ChartWidget()),
-
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeDefault, vertical: Dimensions.paddingSizeSmall),
-              child: TitleWidget(title: 'reports'.tr),
-            ),
-
-            ReportsItemCard(title: 'total_trip', qty: tripController.tripOverView?.totalTrips?? 0),
-
-            ReportsItemCard(title: 'total_trip_amount', amount: tripController.tripOverView?.totalEarn?? 0, isTotal: true),
-
-            ReportsItemCard(title: 'total_cancel_trip', qty: tripController.tripOverView?.totalCancel?? 0),
-
-            GestureDetector(
-                onTap: ()=> Get.to(const ReviewScreen()),
-                child: ReportsItemCard(title: 'total_review', qty: tripController.tripOverView?.totalReviews ?? 0)
-            ),
-            const SizedBox(height: 100),
-          ]),
-
-          Positioned(child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeDefault),
+          /// title and the period chooser
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Dimensions.paddingSizeDefault, 16, Dimensions.paddingSizeDefault, 8),
             child: Row(children: [
-              Text('trips_overview'.tr, style: robotoBold.copyWith(
-                color: Theme.of(context).textTheme.bodyMedium!.color, fontSize: Dimensions.fontSizeExtraLarge,
+              Expanded(child: Text(
+                'trips_overview'.tr, maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: robotoBold.copyWith(color: t.text, fontSize: 18),
               )),
-
-              const Spacer(),
+              const SizedBox(width: 10),
 
               Container(
                 width: 160,
                 decoration: BoxDecoration(
-                  color: Theme.of(context).primaryColor.withValues(alpha: 0.06),
+                  color: t.tileBg,
                   borderRadius: BorderRadius.circular(50),
-                  border: Border.all(width: 1, color: Theme.of(context).primaryColor.withValues(alpha: 0.2)),
+                  border: Border.all(width: 1, color: t.tileBorder),
                 ),
                 child: DropDownWidget<String>(
                   showText: true,
-                  icon: Icon(Icons.arrow_drop_down_outlined),
+                  icon: Icon(Icons.arrow_drop_down_outlined, color: t.brandDark),
                   hintText: tripController.selectedOverview.tr,
                   showDivider: false,
                   padding: Dimensions.paddingSizeSmall,
                   items: tripController.selectedOverviewType.map((item) => CustomDropdownMenuItem<String>(
                       value: item,
-                      child: Text(item.tr, style: robotoRegular.copyWith(
+                      child: Text(item.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: robotoRegular.copyWith(
                         fontSize: Dimensions.fontSizeSmall,
-                        color: tripController.selectedOverview == item ? Theme.of(context).primaryColor : Theme.of(context).textTheme.bodyMedium!.color!.withValues(alpha: 0.5),
+                        color: tripController.selectedOverview == item ? t.brandDark : t.textMuted,
                       ))
                   )).toList(),
                   onChanged: (value) {
@@ -77,7 +62,27 @@ class TripOverviewWidget extends StatelessWidget {
               )
 
             ]),
-          )),
+          ),
+          const SizedBox(height: 8),
+
+          const SizedBox(height: 220, child: ChartWidget()),
+
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeDefault, vertical: Dimensions.paddingSizeSmall),
+            child: TitleWidget(title: 'reports'.tr),
+          ),
+
+          ReportsItemCard(title: 'total_trip', qty: tripController.tripOverView?.totalTrips?? 0),
+
+          ReportsItemCard(title: 'total_trip_amount', amount: tripController.tripOverView?.totalEarn?? 0, isTotal: true),
+
+          ReportsItemCard(title: 'total_cancel_trip', qty: tripController.tripOverView?.totalCancel?? 0),
+
+          GestureDetector(
+              onTap: ()=> Get.to(const ReviewScreen()),
+              child: ReportsItemCard(title: 'total_review', qty: tripController.tripOverView?.totalReviews ?? 0)
+          ),
+          const SizedBox(height: 24),
         ]);
       }),
     );
@@ -85,6 +90,7 @@ class TripOverviewWidget extends StatelessWidget {
 }
 
 
+/// One report line: a white rounded card with the name on the left and the number (or amount) in green on the right.
 class ReportsItemCard extends StatelessWidget {
   final String? title;
   final double? amount;
@@ -95,24 +101,25 @@ class ReportsItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(Dimensions.paddingSizeDefault, 0, Dimensions.paddingSizeDefault,Dimensions.paddingSizeSmall),
-      child: Container(
-        padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
-        decoration: BoxDecoration(
-          color: Theme.of(context).primaryColor.withValues(alpha: .05),
+    final ProfileTokens t = ProfileTokens.of(context);
+
+    final String value = isTotal ? PriceConverterHelper.convertPrice(amount!) : isReview ? amount!.toString() : qty!.toString();
+
+    return FlowCard(
+      margin: const EdgeInsets.fromLTRB(Dimensions.paddingSizeDefault, 0, Dimensions.paddingSizeDefault, 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        Expanded(child: Text(title!.tr, maxLines: 2, overflow: TextOverflow.ellipsis, style: robotoMedium.copyWith(fontSize: 14.5, color: t.text))),
+        const SizedBox(width: 12),
+
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 160),
+          child: FittedBox(
+            fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerEnd,
+            child: Text(value, maxLines: 1, style: robotoBold.copyWith(fontSize: 16, color: t.brandDark)),
+          ),
         ),
-        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween,children: [
-          Text(title!.tr,style: robotoRegular.copyWith(color: Theme.of(context).textTheme.bodyMedium!.color)),
-
-          isTotal ?
-          Text(PriceConverterHelper.convertPrice(amount!),style: robotoMedium.copyWith(color: Theme.of(context).primaryColor)) :
-          isReview ?
-          Text(amount!.toString(),style: robotoMedium.copyWith(color: Theme.of(context).primaryColor)) :
-          Text(qty!.toString(),style: robotoMedium.copyWith(color: Theme.of(context).primaryColor))
-
-        ]),
-      ),
+      ]),
     );
   }
 }

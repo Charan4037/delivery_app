@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 
 class DropDownWidget<T> extends StatefulWidget {
   final List<CustomDropdownMenuItem> items;
@@ -94,13 +94,26 @@ class DropDownWidgetState extends State<DropDownWidget> with WidgetsBindingObser
   @override
   dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    // If the screen is closed while the list is open, take the list off the screen too.
+    if (_isOpen) {
+      _overlayEntry.remove();
+      _isOpen = false;
+    }
     super.dispose();
+  }
+
+  /// The list is never wider than the screen.
+  double _menuWidth(double buttonWidth) {
+    final double screenWidth = MediaQuery.of(context).size.width;
+    return (widget.menuItemWidth ?? buttonWidth).clamp(0.0, screenWidth - 16).toDouble();
   }
 
   OverlayEntry _createOverlayEntry() {
     _renderBox = context.findRenderObject() as RenderBox?;
 
     var size = _renderBox!.size;
+    final ProfileTokens t = ProfileTokens.of(context);
+    final double menuWidth = _menuWidth(size.width);
 
     dropDownOffset = getOffset();
 
@@ -114,44 +127,44 @@ class DropDownWidgetState extends State<DropDownWidget> with WidgetsBindingObser
             offset: dropDownOffset,
             child: SizedBox(
               height: widget.maxListHeight,
-              width: widget.menuItemWidth ?? size.width,
+              width: menuWidth,
               child: Column(
                 mainAxisSize: MainAxisSize.max,
                 mainAxisAlignment: _isReverse
                     ? MainAxisAlignment.end
                     : MainAxisAlignment.start,
                 children: <Widget>[
-                  Padding(padding: const EdgeInsets.only(top: 5),
+                  Padding(padding: const EdgeInsets.only(top: 5, bottom: 5),
                     child: Container(
-                      constraints: BoxConstraints(maxHeight: widget.maxListHeight,
-                          maxWidth: widget.menuItemWidth ?? size.width),
+                      constraints: BoxConstraints(maxHeight: (widget.maxListHeight - 10).clamp(0.0, double.infinity).toDouble(), maxWidth: menuWidth),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).cardColor,
-                        borderRadius: BorderRadius.circular(12),
-                        boxShadow: Get.isDarkMode ? null : [BoxShadow(
-                            offset: const Offset(0,3),
-                            color: Colors.grey[100]!, blurRadius: 1, spreadRadius: 2)],
+                        color: t.card,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: t.cardBorder),
+                        boxShadow: t.dark ? null : [BoxShadow(
+                            offset: const Offset(0, 6), blurRadius: 16,
+                            color: Colors.black.withValues(alpha: 0.1))],
                       ),
                       child: ClipRRect(
-                        borderRadius: BorderRadius.all(
-                          Radius.circular(widget.borderRadius),
-                        ),
+                        borderRadius: BorderRadius.circular(14),
                         child: Material(
                           elevation: 0,
-                          color: Get.isDarkMode ? Theme.of(context).canvasColor : Theme.of(context).primaryColor.withValues(alpha: 0.03),
-                          shadowColor: Get.isDarkMode ? Colors.transparent : Colors.grey,
+                          color: Colors.transparent,
                           child: ListView(
                             padding: EdgeInsets.zero,
                             shrinkWrap: true,
                             children: widget.items
-                                .map((item) => GestureDetector(
+                                .map((item) => InkWell(
+                              hoverColor: t.brand.withValues(alpha: 0.08),
+                              highlightColor: t.brand.withValues(alpha: 0.08),
+                              splashColor: t.brand.withValues(alpha: 0.12),
                               child: Column(
                                 children: [
                                   const SizedBox(height: 7),
                                   item.child,
                                   const SizedBox(height: 7),
                                   if( widget.items.indexOf(item) != widget.items.length - 1 && widget.showDivider)
-                                    Container(height: 1,width: 60,color: Get.isDarkMode ? Theme.of(context).hintColor :Theme.of(context).primaryColor.withValues(alpha: 0.2),)
+                                    Container(height: 1, width: 60, color: t.divider)
                                 ],
                               ),
                               onTap: () {
@@ -180,15 +193,28 @@ class DropDownWidgetState extends State<DropDownWidget> with WidgetsBindingObser
 
   Offset getOffset() {
     RenderBox? renderBox = context.findRenderObject() as RenderBox?;
-    double y = renderBox!.localToGlobal(Offset.zero).dy;
+    final double screenWidth = MediaQuery.of(context).size.width;
+    final double menuWidth = _menuWidth(renderBox!.size.width);
+    double y = renderBox.localToGlobal(Offset.zero).dy;
+    double x = renderBox.localToGlobal(Offset.zero).dx;
     double spaceAvailable = _getAvailableSpace(y + renderBox.size.height);
+
+    // Left edge of the list, then nudged back inside the screen when the button sits near an edge.
+    double dx = widget.showLeftSide ? 0 : renderBox.size.width - (widget.menuItemWidth ?? 0);
+    if (x + dx + menuWidth > screenWidth - 8) {
+      dx = screenWidth - 8 - menuWidth - x;
+    }
+    if (x + dx < 8) {
+      dx = 8 - x;
+    }
+
     if (spaceAvailable > widget.maxListHeight) {
       _isReverse = false;
-      return Offset(widget.showLeftSide ? 0 : renderBox.size.width - (widget.menuItemWidth ?? 0), renderBox.size.height);
+      return Offset(dx, renderBox.size.height);
     } else {
       _isReverse = true;
       return Offset(
-          widget.showLeftSide ? 0 : renderBox.size.width - (widget.menuItemWidth ?? 0),
+          dx,
           renderBox.size.height -
               (widget.maxListHeight + renderBox.size.height));
     }
@@ -226,14 +252,19 @@ class DropDownWidgetState extends State<DropDownWidget> with WidgetsBindingObser
                 child: _isAnyItemSelected ?
                 Padding(
                   padding: const EdgeInsets.only(left: 4.0),
-                  child: _itemSelected!,
+                  // The chosen value stays on one line and ends with "..." when it is too long.
+                  child: DefaultTextStyle.merge(
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    child: _itemSelected!,
+                  ),
                 ) : Padding(
                   padding:
                   const EdgeInsets.only(left: 4.0), // change it here
                   child: Text(
                     widget.hintText,
                     maxLines: 1,
-                    overflow: TextOverflow.clip,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ) :

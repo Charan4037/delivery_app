@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart' show DateFormat;
-import 'package:sixam_mart_delivery/common/widgets/custom_asset_image_widget.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/domain/models/order_model.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
-import 'package:sixam_mart_delivery/util/images.dart';
+import 'package:sixam_mart_delivery/features/delivery_module/order/widgets/order_design_widgets.dart';
 import 'package:sixam_mart_delivery/util/styles.dart';
 
 class OrderEtaHelper {
@@ -83,39 +82,41 @@ class EstimatedDeliveryWidget extends StatelessWidget {
     }
     final String? date = OrderEtaHelper.dateText(eta);
 
+    final ProfileTokens t = ProfileTokens.of(context);
+
+    /// a white card: the clock in a soft green tile, the label, the arrival window big, and the day under it
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.only(bottom: Dimensions.paddingSizeSmall),
-      padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(Dimensions.radiusSmall),
-        boxShadow: Get.isDarkMode ? null : [BoxShadow(color: Colors.grey[200]!, spreadRadius: 1, blurRadius: 5)],
+        color: t.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: t.cardBorder),
+        boxShadow: OrderUi.cardShadow(t),
       ),
       child: Row(children: [
-        CustomAssetImageWidget(
-          image: Images.clockIcon,
-          height: 30, width: 30, fit: BoxFit.contain,
-          color: Theme.of(context).primaryColor,
+        Container(
+          height: 44, width: 44, alignment: Alignment.center,
+          decoration: BoxDecoration(color: t.tileBg, borderRadius: BorderRadius.circular(14), border: Border.all(color: t.tileBorder)),
+          child: Icon(Icons.schedule_rounded, size: 24, color: t.brandDark),
         ),
-        const SizedBox(width: Dimensions.paddingSizeDefault),
+        const SizedBox(width: 14),
 
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('estimated_delivery_time'.tr, style: robotoRegular.copyWith(
-            fontSize: Dimensions.fontSizeSmall, color: Theme.of(context).hintColor,
+          Text('estimated_delivery_time'.tr, maxLines: 2, overflow: TextOverflow.ellipsis, style: robotoMedium.copyWith(
+            fontSize: 12.5, color: t.textMuted,
           )),
-          const SizedBox(height: Dimensions.paddingSizeExtraSmall),
+          const SizedBox(height: 3),
 
           Text(
-            window,
-            style: robotoBold.copyWith(fontSize: Dimensions.fontSizeLarge),
+            window, maxLines: 2, overflow: TextOverflow.ellipsis,
+            style: robotoBold.copyWith(fontSize: 18, height: 1.2, color: t.text),
             textDirection: TextDirection.ltr,
           ),
 
           if(date != null) ...[
-            const SizedBox(height: Dimensions.paddingSizeExtraSmall),
-            Text(date, style: robotoMedium.copyWith(
-              fontSize: Dimensions.fontSizeSmall, color: Theme.of(context).primaryColor,
+            const SizedBox(height: 2),
+            Text(date, maxLines: 1, overflow: TextOverflow.ellipsis, style: robotoMedium.copyWith(
+              fontSize: 13, color: t.brandDark,
             )),
           ],
         ])),

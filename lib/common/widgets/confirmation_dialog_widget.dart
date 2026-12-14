@@ -1,11 +1,12 @@
+import 'package:sixam_mart_delivery/common/widgets/app_dialog_widgets.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/controllers/order_controller.dart';
 import 'package:sixam_mart_delivery/features/ride_module/ride_order/controllers/ride_controller.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
-import 'package:sixam_mart_delivery/util/styles.dart';
-import 'package:sixam_mart_delivery/common/widgets/custom_button_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+/// The "Are you sure?" dialog used all over the app: a rounded sheet, a soft tinted badge with the [icon], a bold title, a softer
+/// description and two 46 px buttons (quiet on the left, main on the right).
+/// For the log-out style ([isLogOut]) the left button is the action ("Yes", pale red) and the right one is "No".
 class ConfirmationDialogWidget extends StatelessWidget {
   final String icon;
   final double iconSize;
@@ -20,57 +21,39 @@ class ConfirmationDialogWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Dimensions.radiusSmall)),
-      child: Padding(
-        padding: const EdgeInsets.all(Dimensions.paddingSizeLarge),
+    return AppDialogShell(
+      child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
 
-          Padding(
-            padding: const EdgeInsets.all(Dimensions.paddingSizeLarge),
-            child: Image.asset(icon, width: iconSize, height: iconSize, color: iconColor),
-          ),
+          AppDialogIconBubble(image: icon),
+          const SizedBox(height: 18),
 
-          title != null ? Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeLarge),
-            child: Text(
-              title!, textAlign: TextAlign.center,
-              style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeExtraLarge, color: Colors.red),
-            ),
-          ) : const SizedBox(),
-
-          Padding(
-            padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
-            child: Text(description, style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeLarge), textAlign: TextAlign.center),
-          ),
-          const SizedBox(height: Dimensions.paddingSizeLarge),
+          AppDialogTexts(title: title, description: description),
+          const SizedBox(height: 24),
 
           GetBuilder<OrderController>(builder: (orderController) {
             return GetBuilder<RideController>(builder: (rideController) {
-              return !orderController.isLoading && !rideController.isLoading ? Row(children: [
+              if(orderController.isLoading || rideController.isLoading) {
+                return const AppDialogBusy();
+              }
+              return Row(children: [
 
-                hasCancel ? Expanded(child: TextButton(
-                  onPressed: () => isLogOut ? onYesPressed() : Get.back(),
-                  style: TextButton.styleFrom(
-                    backgroundColor: Theme.of(context).disabledColor.withValues(alpha: 0.3), minimumSize: const Size(1170, 40), padding: EdgeInsets.zero,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Dimensions.radiusSmall)),
-                  ),
-                  child: Text(
-                    isLogOut ? 'yes'.tr : 'no'.tr, textAlign: TextAlign.center,
-                    style: robotoBold.copyWith(color: Theme.of(context).textTheme.bodyLarge!.color),
-                  ),
-                )) : const SizedBox(),
-                SizedBox(width: hasCancel ? Dimensions.paddingSizeLarge : 0),
+                if(hasCancel) ...[
+                  Expanded(child: AppDialogButton(
+                    label: isLogOut ? 'yes'.tr : 'no'.tr,
+                    kind: isLogOut ? AppDialogButtonKind.dangerQuiet : AppDialogButtonKind.quiet,
+                    onTap: () => isLogOut ? onYesPressed() : Get.back(),
+                  )),
+                  const SizedBox(width: 12),
+                ],
 
-                Expanded(child: CustomButtonWidget(
-                  buttonText: isLogOut ? 'no'.tr : hasCancel ? 'yes'.tr : 'ok'.tr,
-                  onPressed: () => isLogOut ? Get.back() : onYesPressed(),
-                  height: 40,
+                Expanded(child: AppDialogButton(
+                  label: isLogOut ? 'no'.tr : hasCancel ? 'yes'.tr : 'ok'.tr,
+                  onTap: () => isLogOut ? Get.back() : onYesPressed(),
                 )),
 
-              ]) : const SizedBox(height: 48, child: Center(child: CircularProgressIndicator()));
-            }
-            );
+              ]);
+            });
           }),
 
         ]),

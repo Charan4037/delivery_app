@@ -1,13 +1,15 @@
+import 'package:sixam_mart_delivery/common/widgets/no_data_widget.dart';
 import 'package:sixam_mart_delivery/common/widgets/order_shimmer_widget.dart';
-import 'package:sixam_mart_delivery/common/widgets/sliver_delegate.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/controllers/order_controller.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/widgets/selected_type_button.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
 import 'package:sixam_mart_delivery/features/delivery_module/order/widgets/history_order_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 
+/// The "Running orders" tab: the status chips (All, Pending, On the way ...) and the orders in progress as cards.
+/// Everything scrolls together; pulling down refreshes, and the next orders load when the end is reached.
 class RunningOrderScreen extends StatefulWidget {
   const RunningOrderScreen({super.key});
 
@@ -47,66 +49,80 @@ class _RunningOrderScreenState extends State<RunningOrderScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
+
     return  GetBuilder<OrderController>(builder: (orderController) {
-      return orderController.currentOrderList != null ? orderController.currentOrderList!.isNotEmpty ? RefreshIndicator(
+      /// still loading: grey placeholder cards
+      if(orderController.currentOrderList == null) {
+        return ListView.builder(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          itemCount: 5,
+          itemBuilder: (context, index) => Padding(padding: const EdgeInsets.only(bottom: 14), child: Center(child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600), child: const OrderShimmerWidget(isEnabled: true),
+          ))),
+        );
+      }
+
+      if(orderController.currentOrderList!.isEmpty) {
+        return const NoDataWidget(title: 'no_order_found');
+      }
+
+      return RefreshIndicator(
+        color: t.brand,
         onRefresh: () async {
           await orderController.getRunningOrders(1);
           await orderController.getOrderCount('current');
         },
-        child: Container(
-          color: Theme.of(context).cardColor,
-          padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeSmall),
-          child:  CustomScrollView(
-            controller: scrollController,
-            slivers: [
-                SliverPersistentHeader(pinned: true, delegate: SliverDelegate(height: 50,
-                  child: Container(
-                    margin: EdgeInsets.only(bottom: Dimensions.paddingSizeSmall),
-                    color: Theme.of(context).cardColor,
-                    child: ListView.builder(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: orderController.filteredOrderCountList.length,
-                      itemBuilder: (context, index) {
-                        final status = orderController.filteredOrderCountList[index];
-                        return SelectedTypeButton(
-                          title: status.key ?? '',
-                          count: status.count ?? 0,
-                          orderController: orderController,
-                          fromHistory: false,
-                        );
-                      }
-                    )
-                  )
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: CustomScrollView(
+              controller: scrollController,
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+
+                /// the status chips (they scroll away with the orders)
+                SliverToBoxAdapter(child: SizedBox(
+                  height: 56,
+                  child: ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 6, 8),
+                    clipBehavior: Clip.none,
+                    scrollDirection: Axis.horizontal,
+                    itemCount: orderController.filteredOrderCountList.length,
+                    itemBuilder: (context, index) {
+                      final status = orderController.filteredOrderCountList[index];
+                      return SelectedTypeButton(
+                        title: status.key ?? '',
+                        count: status.count ?? 0,
+                        orderController: orderController,
+                        fromHistory: false,
+                      );
+                    },
+                  ),
                 )),
 
-              if (orderController.currentOrderList != null) orderController.currentOrderList!.isNotEmpty ? SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {return HistoryOrderWidget(orderModel: orderController.currentOrderList![index], isRunning: true, index: index);},
-                  childCount: orderController.currentOrderList!.length
-                )
-              ) : SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 50, bottom: 100),
-                  child: Center(child: Text('no_order_found'.tr)),
-                )
-              )
-              else SliverList(delegate: SliverChildBuilderDelegate(
-                (context, index) {
-                  return OrderShimmerWidget(isEnabled: orderController.currentOrderList == null);
-               },
-               childCount: 10,
-              )),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) => HistoryOrderWidget(orderModel: orderController.currentOrderList![index], isRunning: true, index: index),
+                      childCount: orderController.currentOrderList!.length,
+                    ),
+                  ),
+                ),
 
-              if (orderController.paginate)
-                SliverToBoxAdapter(child: Center(child: Padding(
-                  padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
-                  child: CircularProgressIndicator(),
-                ))),
-            ],
+                if (orderController.paginate)
+                  SliverToBoxAdapter(child: Center(child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: CircularProgressIndicator(color: t.brand),
+                  ))),
+
+              ],
+            ),
           ),
         ),
-                // itemCount: orderController.currentOrderList!.length,
-      ) : Center(child: Text('no_order_found'.tr)) : const Center(child: CircularProgressIndicator());
+      );
     });
   }
 }

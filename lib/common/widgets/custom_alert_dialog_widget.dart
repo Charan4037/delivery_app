@@ -1,9 +1,8 @@
-import 'package:sixam_mart_delivery/util/dimensions.dart';
-import 'package:sixam_mart_delivery/util/styles.dart';
-import 'package:sixam_mart_delivery/common/widgets/custom_button_widget.dart';
+import 'package:sixam_mart_delivery/common/widgets/app_dialog_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+/// A one-button notice: tinted badge, the message and an OK button.
 class CustomAlertDialogWidget extends StatelessWidget {
   final String description;
   final Function onOkPressed;
@@ -11,27 +10,17 @@ class CustomAlertDialogWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Dimensions.radiusSmall)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeLarge, vertical: Dimensions.paddingSizeSmall),
+    return AppDialogShell(
+      child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
 
-          Icon(Icons.info, size: 80, color: Theme.of(context).primaryColor),
+          const AppDialogIconBubble(icon: Icons.info_outline_rounded, tone: AppDialogTone.info),
+          const SizedBox(height: 18),
 
-          Padding(
-            padding: const EdgeInsets.all(Dimensions.paddingSizeLarge),
-            child: Text(
-              description, textAlign: TextAlign.center,
-              style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeLarge),
-            ),
-          ),
+          AppDialogTexts(description: description),
+          const SizedBox(height: 24),
 
-          CustomButtonWidget(
-            buttonText: 'ok'.tr,
-            onPressed: onOkPressed,
-            height: 40,
-          ),
+          AppDialogButton(label: 'ok'.tr, onTap: () => onOkPressed()),
 
         ]),
       ),

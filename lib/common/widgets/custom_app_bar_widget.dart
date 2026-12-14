@@ -1,9 +1,10 @@
 import 'package:get/get.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/helper/route_helper.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
 import 'package:sixam_mart_delivery/util/styles.dart';
 import 'package:flutter/material.dart';
 
+/// The top bar of every inner page: white (black in dark mode) with a thin line under it, a bold centred title and a soft back arrow.
 class CustomAppBarWidget extends StatelessWidget implements PreferredSizeWidget {
   final String title;
   final bool isBackButtonExist;
@@ -15,12 +16,15 @@ class CustomAppBarWidget extends StatelessWidget implements PreferredSizeWidget 
 
   @override
   Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
+
     return AppBar(
-      title: Text(title, style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeLarge, color: Theme.of(context).textTheme.bodyLarge!.color)),
+      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: robotoBold.copyWith(fontSize: 18, height: 1.2, color: t.text)),
       centerTitle: true,
       leading: isBackButtonExist ? IconButton(
-        icon: const Icon(Icons.arrow_back_ios),
-        color: Theme.of(context).textTheme.bodyLarge!.color,
+        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+        icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+        color: t.text,
         onPressed: (){
           if(onBackPressed != null){
             onBackPressed!();
@@ -32,20 +36,22 @@ class CustomAppBarWidget extends StatelessWidget implements PreferredSizeWidget 
         } ,
       ) : const SizedBox(),
       backgroundColor: Theme.of(context).cardColor,
-      surfaceTintColor: Theme.of(context).cardColor,
-      shadowColor: Theme.of(context).disabledColor.withValues(alpha: 0.5),
-      elevation: 2,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: Colors.black.withValues(alpha: t.dark ? 0.0 : 0.10),
+      shape: Border(bottom: BorderSide(color: t.dark ? Colors.white.withValues(alpha: 0.1) : const Color(0xFFE3E9E5))),
+      elevation: 1,
+      scrolledUnderElevation: 1,
       actions: [
         Padding(
-          padding: const EdgeInsets.only(right: Dimensions.paddingSizeDefault),
+          padding: const EdgeInsets.only(right: 12),
           child: actionWidget ?? const SizedBox(),
         ),
       ],
       bottom: bottom ?? (subtitle != null ? PreferredSize(
-        preferredSize: const Size.fromHeight(50.0),
+        preferredSize: const Size.fromHeight(40.0),
         child: Padding(
-          padding: const EdgeInsets.only(bottom: 5.0),
-          child: Text(subtitle!, style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeDefault),),
+          padding: const EdgeInsets.only(bottom: 8.0, left: 16, right: 16),
+          child: Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: robotoRegular.copyWith(fontSize: 13.5, color: t.textMuted)),
         ),
       ) : null),
     );

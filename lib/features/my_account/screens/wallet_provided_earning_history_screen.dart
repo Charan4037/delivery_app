@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:sixam_mart_delivery/common/widgets/profile_tokens.dart';
 import 'package:sixam_mart_delivery/features/my_account/controllers/my_account_controller.dart';
+import 'package:sixam_mart_delivery/features/my_account/widgets/wallet_design_widgets.dart';
 import 'package:sixam_mart_delivery/helper/price_converter_helper.dart';
-import 'package:sixam_mart_delivery/util/dimensions.dart';
-import 'package:sixam_mart_delivery/util/styles.dart';
 import 'package:sixam_mart_delivery/common/widgets/custom_app_bar_widget.dart';
 
+/// The full list of earnings the admin put into the wallet: one white card with a row per item and its status.
 class WalletProvidedHistoryScreen extends StatefulWidget {
   const WalletProvidedHistoryScreen({super.key});
 
@@ -23,56 +24,34 @@ class _WalletProvidedHistoryScreenState extends State<WalletProvidedHistoryScree
 
   @override
   Widget build(BuildContext context) {
+    final ProfileTokens t = ProfileTokens.of(context);
+
     return Scaffold(
+      backgroundColor: t.page,
       appBar: CustomAppBarWidget(title: 'wallet_provided_earning_history'.tr),
 
       body: GetBuilder<MyAccountController>(builder: (myAccountController) {
-        return myAccountController.walletProvidedTransactions != null ? myAccountController.walletProvidedTransactions!.isNotEmpty ? ListView.builder(
-          itemCount: myAccountController.walletProvidedTransactions!.length,
-          // Body-level list: no shrinkWrap so items build lazily (viewport-only).
-          padding: const EdgeInsets.only(bottom: Dimensions.paddingSizeDefault, left: Dimensions.paddingSizeDefault, right: Dimensions.paddingSizeDefault),
-          physics: const BouncingScrollPhysics(),
-          itemBuilder: (context, index) {
-            return Column(children: [
-
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: Dimensions.paddingSizeLarge),
-                child: Row(children: [
-
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-
-                      Text(PriceConverterHelper.convertPrice(myAccountController.walletProvidedTransactions![index].amount), style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeDefault)),
-                      const SizedBox(height: Dimensions.paddingSizeExtraSmall),
-
-                      Text('${'wallet'.tr} ${myAccountController.walletProvidedTransactions![index].method?.replaceAll('_', ' ').capitalize??''}', style: robotoRegular.copyWith(
-                        fontSize: Dimensions.fontSizeExtraSmall, color: Theme.of(context).disabledColor,
-                      )),
-
-                    ]),
+        return myAccountController.walletProvidedTransactions != null ? myAccountController.walletProvidedTransactions!.isNotEmpty ? WalletPageWidth(
+          child: ListView(
+            // Body-level list: the card holds every row.
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 24 + MediaQuery.paddingOf(context).bottom),
+            physics: const BouncingScrollPhysics(),
+            children: [
+              WalletListCard(children: [
+                for(int index = 0; index < myAccountController.walletProvidedTransactions!.length; index++)
+                  WalletTxnRow(
+                    amount: PriceConverterHelper.convertPrice(myAccountController.walletProvidedTransactions![index].amount),
+                    subtitle: '${'wallet'.tr} ${myAccountController.walletProvidedTransactions![index].method?.replaceAll('_', ' ').capitalize??''}',
+                    date: myAccountController.walletProvidedTransactions![index].paymentTime.toString(),
+                    status: myAccountController.walletProvidedTransactions![index].status,
+                    icon: Icons.account_balance_wallet_outlined,
+                    tone: WalletTone.green,
+                    showDivider: index != myAccountController.walletProvidedTransactions!.length - 1,
                   ),
-
-                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-
-                    Text(myAccountController.walletProvidedTransactions![index].paymentTime.toString(),
-                      style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeSmall, color: Theme.of(context).disabledColor),
-                    ),
-                    const SizedBox(height: Dimensions.paddingSizeExtraSmall),
-
-                    Text(myAccountController.walletProvidedTransactions![index].status!.tr, style: robotoRegular.copyWith(
-                      fontSize: Dimensions.fontSizeSmall,
-                      color: myAccountController.walletProvidedTransactions![index].status == 'approved' ? Theme.of(context).primaryColor : myAccountController.walletProvidedTransactions![index].status == 'denied'
-                          ? Theme.of(context).colorScheme.error : Colors.blue,
-                    )),
-
-                  ]),
-                ]),
-              ),
-              const Divider(height: 1),
-
-            ]);
-          },
-        ) : Center(child: Text('no_transaction_found'.tr)) : const Center(child: CircularProgressIndicator());
+              ]),
+            ],
+          ),
+        ) : Center(child: WalletEmpty(text: 'no_transaction_found'.tr)) : const Center(child: CircularProgressIndicator());
       }),
     );
   }
